@@ -148,11 +148,11 @@ Sebelum deploy, siapkan environment variable berikut di Vercel (Project Settings
 | `CACHE_STORE` | `array` |
 | `QUEUE_CONNECTION` | `sync` |
 
-Setelah deploy pertama, jalankan migrasi sekali terhadap database produksi:
+Container menjalankan `php artisan migrate --force` dan `php artisan db:seed --force` otomatis setiap kali start, jadi tabel dan akun admin (`admin@sekretariat.go.id` / `password`) tersedia tanpa perintah manual. Jika ingin menjalankannya manual dari lokal:
 
 ```bash
 vercel env pull .env.production
-php artisan migrate --force --env=production
+php artisan migrate --force --seed --env=production
 ```
 
 > **Catatan penyimpanan:** container Vercel bersifat stateless, sehingga file yang diunggah ke disk lokal (`storage/app/public`) tidak awet antar instance/deploy. Untuk produksi, gunakan object storage eksternal (misalnya Vercel Blob atau S3) untuk lampiran dan berkas surat.
