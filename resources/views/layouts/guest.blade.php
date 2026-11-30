@@ -2,7 +2,7 @@
 <html lang="id" class="h-full">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     <meta name="theme-color" content="#08111f">
     <meta name="csrf-token" content="{{ csrf_token() }}">
@@ -81,7 +81,7 @@
         </aside>
 
         <main class="flex w-full flex-1 flex-col lg:w-[46%]">
-            <div class="flex items-center justify-between px-6 py-6 sm:px-10">
+            <div class="flex items-center justify-between px-4 py-5 sm:px-10 sm:py-6">
                 <a href="{{ route('login') }}" class="flex items-center gap-2.5 lg:hidden">
                     <x-brand-mark class="h-9 w-9" />
                     <span class="text-[16px] font-extrabold tracking-tight text-ink-900">e-Secretariat</span>
@@ -93,13 +93,13 @@
                 </div>
             </div>
 
-            <div class="flex flex-1 items-center justify-center px-5 pb-10 sm:px-10">
+            <div class="flex flex-1 items-center justify-center px-4 pb-8 sm:px-10 sm:pb-10">
                 <div class="w-full max-w-[420px] fade-up">
                     @yield('content')
                 </div>
             </div>
 
-            <div class="px-6 pb-6 text-center text-[10px] text-slate-400 sm:px-10">
+            <div class="px-4 pb-5 text-center text-[10px] text-slate-400 sm:px-10 sm:pb-6">
                 <p>Dibangun untuk sekretariat yang lebih cepat, rapi, dan akuntabel.</p>
             </div>
         </main>

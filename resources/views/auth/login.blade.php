@@ -9,7 +9,7 @@
 @section('content')
     <div class="mb-8">
         <p class="mb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-600">Selamat datang</p>
-        <h1 class="text-[30px] font-extrabold leading-tight tracking-[-0.03em] text-ink-900">Masuk ke e-Secretariat</h1>
+        <h1 class="text-[26px] font-extrabold leading-tight tracking-[-0.03em] text-ink-900 sm:text-[30px]">Masuk ke e-Secretariat</h1>
         <p class="mt-2 text-sm leading-relaxed text-slate-500">Gunakan akun sekretariat Anda. Menu dan fitur disesuaikan dengan hak akses peran pengguna.</p>
     </div>
 

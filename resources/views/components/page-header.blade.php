@@ -8,13 +8,13 @@
                 Kembali
             </a>
         @endif
-        <h1 class="font-sans text-[26px] font-extrabold leading-tight tracking-[-0.02em] text-ink-900 sm:text-[30px]">{{ $title }}</h1>
+        <h1 class="font-sans text-[24px] font-extrabold leading-tight tracking-[-0.02em] text-ink-900 sm:text-[28px] lg:text-[30px]">{{ $title }}</h1>
         @if($subtitle)
             <p class="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-500">{{ $subtitle }}</p>
         @endif
     </div>
 
     @if(! $slot->isEmpty())
-        <div class="flex shrink-0 flex-wrap items-center gap-2">{{ $slot }}</div>
+        <div class="page-actions flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0">{{ $slot }}</div>
     @endif
 </div>

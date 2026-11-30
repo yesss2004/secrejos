@@ -2,7 +2,7 @@
 <html lang="id" class="h-full">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     <meta name="theme-color" content="#08111f">
     <meta name="csrf-token" content="{{ csrf_token() }}">
@@ -109,7 +109,7 @@
 
     <div class="lg:pl-[280px]">
         <header class="{{ request()->routeIs('dashboard') ? 'hidden' : 'sticky top-0 z-30 border-b border-slate-200/70 bg-white/80 backdrop-blur-xl' }}">
-            <div class="mx-auto flex h-[72px] max-w-[1680px] items-center gap-3 px-4 sm:px-6 lg:px-8">
+            <div class="mx-auto flex h-16 max-w-[1680px] items-center gap-2 px-3 sm:h-[72px] sm:gap-3 sm:px-6 lg:px-8">
                 <button type="button" data-sidebar-toggle class="btn-ghost -ml-2 !p-2.5 lg:hidden" aria-label="Buka menu">
                     <x-icon name="menu" class="h-5 w-5" />
                 </button>
@@ -218,7 +218,7 @@
             </div>
         </header>
 
-        <main class="{{ request()->routeIs('dashboard') ? 'mx-auto max-w-[1680px] px-4 py-4 sm:px-6 lg:px-8 lg:py-8' : 'mx-auto max-w-[1680px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8' }}">
+        <main class="{{ request()->routeIs('dashboard') ? 'mx-auto max-w-[1680px] px-3 py-4 sm:px-6 lg:px-8 lg:py-8' : 'mx-auto max-w-[1680px] px-3 py-5 sm:px-6 lg:px-8 lg:py-8' }}">
             @yield('content')
 
             <footer class="mt-10 flex flex-col items-center justify-between gap-2 border-t border-slate-200/70 py-5 text-[11px] text-slate-400 sm:flex-row">
@@ -228,7 +228,7 @@
         </main>
     </div>
 
-    <div class="pointer-events-none fixed right-4 top-[86px] z-[70] flex w-[calc(100%-2rem)] max-w-sm flex-col gap-2">
+    <div class="pointer-events-none fixed right-3 top-[72px] z-[70] flex w-[calc(100%-1.5rem)] max-w-sm flex-col gap-2 sm:right-4 sm:top-[86px] sm:w-[calc(100%-2rem)]">
         @if(session('success'))
             <div data-toast class="toast pointer-events-auto flex items-start gap-3 rounded-xl border border-emerald-200 bg-white p-4 shadow-[0_18px_40px_-20px_rgba(15,23,42,0.3)]">
                 <span class="icon-tile tone-emerald h-8 w-8 rounded-lg"><x-icon name="check-circle" class="h-4 w-4" /></span>

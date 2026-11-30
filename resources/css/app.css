@@ -464,6 +464,42 @@
 
     .overflow-x-auto {
         -webkit-overflow-scrolling: touch;
+        overscroll-behavior-x: contain;
+    }
+
+    /* Filter dan tombol aksi memakai lebar penuh supaya mudah disentuh. */
+    .filter-bar .input,
+    .filter-bar .select {
+        width: 100% !important;
+    }
+
+    .filter-bar > .btn,
+    .page-actions > .btn {
+        width: 100%;
+    }
+
+    /* Beri ruang lebih pada tabel yang digeser horizontal. */
+    .data-table thead th {
+        padding: 0.75rem 1rem;
+    }
+
+    .data-table tbody td {
+        padding: 0.875rem 1rem;
+    }
+
+    .stat-card {
+        padding: 1rem;
+    }
+
+    .card {
+        border-radius: 1rem;
+    }
+}
+
+/* Tablet: beri jeda aman untuk notch dan pinggiran layar. */
+@media (min-width: 640px) and (max-width: 1023px) {
+    .overflow-x-auto {
+        overscroll-behavior-x: contain;
     }
 }
 
