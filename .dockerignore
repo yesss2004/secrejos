@@ -14,4 +14,6 @@ storage/framework/views/*
 storage/framework/testing/*
 storage/app/private/*
 storage/app/public/*
+bootstrap/cache/*.php
+database/*.sqlite
 *.log
