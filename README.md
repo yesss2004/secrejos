@@ -142,11 +142,14 @@ Sebelum deploy, siapkan environment variable berikut di Vercel (Project Settings
 | `APP_ENV` | `production` |
 | `APP_DEBUG` | `false` |
 | `LOG_CHANNEL` | `stderr` ( agar log masuk ke Vercel Runtime Logs ) |
-| `DB_CONNECTION` | `mysql` |
-| `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | Kredensial database eksternal (Vercel tidak menyediakan MySQL lokal) |
+| `DB_CONNECTION` | `pgsql` (PostgreSQL/Neon) atau `mysql` jika memakai MySQL eksternal |
+| `DB_URL` / `DATABASE_URL_UNPOOLED` | Connection string database. Jika memakai integrasi Neon di Vercel, `DATABASE_URL_UNPOOLED` sudah diisi otomatis |
+| `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | Alternatif jika tidak memakai connection string |
 | `SESSION_DRIVER` | `cookie` (default image, tidak butuh storage/database) |
 | `CACHE_STORE` | `array` |
 | `QUEUE_CONNECTION` | `sync` |
+
+Cara paling cepat: buka **Vercel Dashboard → Storage/Marketplace → Neon**, buat database gratis, lalu hubungkan ke project. Image sudah menyertakan ekstensi `pdo_mysql` dan `pdo_pgsql`, jadi cukup set `DB_CONNECTION=pgsql` (connection string Neon terbaca otomatis dari `DATABASE_URL_UNPOOLED`).
 
 Container menjalankan `php artisan migrate --force` dan `php artisan db:seed --force` otomatis setiap kali start, jadi tabel dan akun admin (`admin@sekretariat.go.id` / `password`) tersedia tanpa perintah manual. Jika ingin menjalankannya manual dari lokal:
 
