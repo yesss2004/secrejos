@@ -1,27 +1,27 @@
 #!/bin/sh
 set -e
 
-# Siapkan schema database produksi secara otomatis saat container starts.
-# Env DB_* disuntikkan oleh Vercel; tanpa env yang benar proses ini akan
-# berhenti setelah beberapa percobaan dan container tetap aktif supaya
-# error bisa dibaca dari Runtime Logs.
-migrate_ok=0
+# Siapkan schema database produksi secara otomatis saat container start.
+# Migrasi dijalankan di background supaya FrankenPHP bisa listen sebelum
+# batas startup Vercel (±28 detik) habis. Perintah app:migrate-and-seed
+# memakai advisory lock database, sehingga aman jika beberapa container
+# start bersamaan.
+php artisan app:migrate-and-seed &
 
-for attempt in 1 2 3 4 5 6 7 8 9 10; do
-    if php artisan migrate --force --no-interaction; then
-        migrate_ok=1
+migrate_pid=$!
+
+# Tunggu sebentar agar boot normal (database sudah ter-migrate) tetap
+# melayani request tanpa error. Jika migrasi masih lama, server tetap
+# dijalankan dan migrasi lanjut di background.
+waited=0
+while kill -0 "$migrate_pid" 2>/dev/null; do
+    if [ "$waited" -ge 15 ]; then
+        echo "Migrasi masih berjalan di background; server tetap dijalankan."
         break
     fi
 
-    echo "Database belum siap (percobaan $attempt/10). Coba lagi dalam 3 detik..."
-    sleep 3
+    sleep 1
+    waited=$((waited + 1))
 done
-
-if [ "$migrate_ok" -eq 1 ]; then
-    # firstOrCreate pada seeder membuat ini aman dijalankan berulang kali.
-    php artisan db:seed --force --no-interaction || echo "Seeder dilewati; cek Runtime Logs."
-else
-    echo "PERINGATAN: migrasi gagal. Periksa DB_HOST, DB_DATABASE, DB_USERNAME, dan DB_PASSWORD di Vercel."
-fi
 
 exec "$@"
