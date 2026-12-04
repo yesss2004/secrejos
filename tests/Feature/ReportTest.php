@@ -6,6 +6,8 @@ use App\Models\Report;
 use App\Models\TargetSchedule;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ReportTest extends TestCase
@@ -49,6 +51,31 @@ class ReportTest extends TestCase
             'user_id' => $staff->id,
             'status' => 'pending',
         ]);
+    }
+
+    public function test_report_attachments_use_the_configured_storage_disk(): void
+    {
+        Storage::fake('s3');
+        config(['filesystems.attachments_disk' => 's3']);
+
+        $staff = User::factory()->create(['role' => 'staff']);
+
+        $this->actingAs($staff)->post('/reports', [
+            'title' => 'Laporan dengan Lampiran',
+            'type' => 'bulanan',
+            'year' => '2026',
+            'month' => '11',
+            'description' => 'Laporan dengan lampiran untuk pengujian penyimpanan eksternal.',
+            'attachments' => [UploadedFile::fake()->create('lampiran.pdf', 20, 'application/pdf')],
+        ])->assertRedirect();
+
+        $attachment = Report::query()->where('title', 'Laporan dengan Lampiran')->firstOrFail()->attachments()->firstOrFail();
+
+        Storage::disk('s3')->assertExists($attachment->file_path);
+        $this->actingAs($staff)
+            ->get("/lampiran/{$attachment->id}/download")
+            ->assertOk()
+            ->assertDownload('lampiran.pdf');
     }
 
     public function test_operator_can_submit_a_report_but_cannot_review_it(): void

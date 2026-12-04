@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ActivityController;
+use App\Http\Controllers\AssetController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\IssueController;
@@ -27,6 +28,13 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
+    Route::get('/aset/{section}', [AssetController::class, 'index'])->name('assets.index');
+
+    Route::middleware('role:admin,operator')->group(function () {
+        Route::post('/aset/{section}', [AssetController::class, 'store'])->name('assets.store');
+        Route::put('/aset/{section}/{assetRecord}', [AssetController::class, 'update'])->name('assets.update');
+        Route::delete('/aset/{section}/{assetRecord}', [AssetController::class, 'destroy'])->name('assets.destroy');
+    });
 
     Route::middleware('role:admin,operator')->group(function () {
         Route::get('/monitoring', [MonitoringController::class, 'index'])->name('monitoring.index');

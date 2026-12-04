@@ -150,7 +150,7 @@ class LetterController extends Controller
 
         DB::transaction(function () use ($letter, $validated, $request) {
             if ($request->hasFile('file') && $letter->file_path) {
-                Storage::disk('public')->delete($letter->file_path);
+                Storage::disk(config('filesystems.attachments_disk'))->delete($letter->file_path);
             }
 
             $letter->update([
@@ -194,7 +194,7 @@ class LetterController extends Controller
 
         DB::transaction(function () use ($letter) {
             if ($letter->file_path) {
-                Storage::disk('public')->delete($letter->file_path);
+                Storage::disk(config('filesystems.attachments_disk'))->delete($letter->file_path);
             }
 
             $letter->delete();
@@ -209,13 +209,14 @@ class LetterController extends Controller
 
     public function download(Letter $letter): mixed
     {
-        abort_unless($letter->file_path && Storage::disk('public')->exists($letter->file_path), 404, 'File surat tidak ditemukan.');
+        $disk = Storage::disk(config('filesystems.attachments_disk'));
+        abort_unless($letter->file_path && $disk->exists($letter->file_path), 404, 'File surat tidak ditemukan.');
 
         ActivityLogger::log('downloaded', 'Mengunduh berkas surat "'.$letter->title.'"', $letter, 'download');
 
         $downloadName = str_replace(['/', '\\'], '-', $letter->file_name ?: basename($letter->file_path));
 
-        return Storage::disk('public')->download($letter->file_path, $downloadName);
+        return $disk->download($letter->file_path, $downloadName);
     }
 
     public function export(Request $request): StreamedResponse
@@ -258,7 +259,7 @@ class LetterController extends Controller
         }
 
         $file = $request->file('file');
-        $path = $file->store('letters/'.$letter->id, 'public');
+        $path = $file->store('letters/'.$letter->id, config('filesystems.attachments_disk'));
 
         $letter->update([
             'file_path' => $path,

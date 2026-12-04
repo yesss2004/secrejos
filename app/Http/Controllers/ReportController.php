@@ -172,7 +172,7 @@ class ReportController extends Controller
 
         DB::transaction(function () use ($report) {
             foreach ($report->attachments as $attachment) {
-                Storage::disk('public')->delete($attachment->file_path);
+                Storage::disk(config('filesystems.attachments_disk'))->delete($attachment->file_path);
             }
 
             $report->delete();
@@ -222,11 +222,12 @@ class ReportController extends Controller
         $attachment->loadMissing('report');
         $this->authorize('view', $attachment->report);
 
-        abort_unless(Storage::disk('public')->exists($attachment->file_path), 404, 'File tidak ditemukan.');
+        $disk = Storage::disk(config('filesystems.attachments_disk'));
+        abort_unless($disk->exists($attachment->file_path), 404, 'File tidak ditemukan.');
 
         $downloadName = str_replace(['/', '\\'], '-', $attachment->file_name ?: basename($attachment->file_path));
 
-        return Storage::disk('public')->download($attachment->file_path, $downloadName);
+        return $disk->download($attachment->file_path, $downloadName);
     }
 
     public function destroyAttachment(ReportAttachment $attachment): RedirectResponse
@@ -234,7 +235,7 @@ class ReportController extends Controller
         $attachment->loadMissing('report');
         $this->authorize('update', $attachment->report);
 
-        Storage::disk('public')->delete($attachment->file_path);
+        Storage::disk(config('filesystems.attachments_disk'))->delete($attachment->file_path);
         $attachment->delete();
 
         ActivityLogger::log('updated', 'Menghapus lampiran "'.$attachment->file_name.'"', $attachment->report);
@@ -300,7 +301,7 @@ class ReportController extends Controller
         }
 
         foreach ($request->file('attachments') as $file) {
-            $path = $file->store('reports/'.$report->id, 'public');
+            $path = $file->store('reports/'.$report->id, config('filesystems.attachments_disk'));
 
             $report->attachments()->create([
                 'file_path' => $path,

@@ -76,6 +76,28 @@
                 <span>Perencanaan &amp; Anggaran</span>
             </a>
 
+            <details class="group" @if(request()->routeIs('assets.*')) open @endif>
+                <summary class="nav-link list-none cursor-pointer">
+                    <x-icon name="briefcase" />
+                    <span class="flex-1">Aset</span>
+                    <x-icon name="chevron-down" class="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
+                </summary>
+                <div class="mt-1 space-y-1">
+                    <a href="{{ route('assets.index', ['section' => 'kendaraan', 'tab' => 'pemeliharaan']) }}"
+                       class="nav-link !pl-10 !text-[12px] {{ request()->route('section') === 'kendaraan' ? 'active' : '' }}">
+                        <span>Kendaraan</span>
+                    </a>
+                    <a href="{{ route('assets.index', ['section' => 'pemeliharaan-ac']) }}"
+                       class="nav-link !pl-10 !text-[12px] {{ request()->route('section') === 'pemeliharaan-ac' ? 'active' : '' }}">
+                        <span>Pemeliharaan AC</span>
+                    </a>
+                    <a href="{{ route('assets.index', ['section' => 'pemeliharaan-pompa-air']) }}"
+                       class="nav-link !pl-10 !text-[12px] {{ request()->route('section') === 'pemeliharaan-pompa-air' ? 'active' : '' }}">
+                        <span>Pemeliharaan Pompa Air</span>
+                    </a>
+                </div>
+            </details>
+
             @if(auth()->user()->isAdmin())
                 <a href="{{ route('users.index') }}" class="nav-link {{ request()->routeIs('users.*') ? 'active' : '' }}">
                     <x-icon name="users" />

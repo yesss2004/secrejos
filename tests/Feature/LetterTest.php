@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Letter;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -33,6 +34,33 @@ class LetterTest extends TestCase
             'title' => 'Undangan Rapat Koordinasi',
             'user_id' => $staff->id,
         ]);
+    }
+
+    public function test_letter_files_use_the_configured_storage_disk(): void
+    {
+        Storage::fake('s3');
+        config(['filesystems.attachments_disk' => 's3']);
+
+        $staff = User::factory()->create(['role' => 'staff']);
+
+        $this->actingAs($staff)->post('/letters', [
+            'reference_number' => 'SM/010/XI/2026',
+            'title' => 'Surat dengan Berkas',
+            'type' => 'masuk',
+            'classification' => 'Undangan',
+            'correspondent' => 'Instansi',
+            'letter_date' => '2026-11-10',
+            'status' => 'baru',
+            'file' => UploadedFile::fake()->create('surat.pdf', 20, 'application/pdf'),
+        ])->assertRedirect('/letters');
+
+        $letter = Letter::query()->where('reference_number', 'SM/010/XI/2026')->firstOrFail();
+
+        Storage::disk('s3')->assertExists($letter->file_path);
+        $this->actingAs($staff)
+            ->get("/letters/{$letter->id}/download")
+            ->assertOk()
+            ->assertDownload('surat.pdf');
     }
 
     public function test_letter_reference_number_must_be_unique(): void

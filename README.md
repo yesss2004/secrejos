@@ -31,6 +31,11 @@ Aplikasi ini dibuat sebagai solusi terintegrasi bagi sekretariat organisasi/inst
 - Pencarian berdasarkan nomor, judul, pengirim/penerima, dan klasifikasi.
 - Ekspor arsip surat ke CSV.
 
+### 🧰 Pengelolaan Aset
+- Riwayat aset kendaraan, pemeliharaan AC, dan pemeliharaan pompa air.
+- Kendaraan memiliki kategori pemeliharaan, BBM, dan pajak dengan jenis R2, R3, dan R6.
+- Pencatatan liter dan harga BBM serta nilai pajak tahunan.
+
 ### 🔍 Pencarian Global
 - Satu kotak pencarian untuk laporan dan surat.
 - Mencari judul, isi laporan, nomor surat, pengirim/penerima, dan keterangan.
@@ -145,6 +150,11 @@ Sebelum deploy, siapkan environment variable berikut di Vercel (Project Settings
 | `DB_CONNECTION` | `pgsql` (PostgreSQL/Neon) atau `mysql` jika memakai MySQL eksternal |
 | `DB_URL` / `DATABASE_URL_UNPOOLED` | Connection string database. Jika memakai integrasi Neon di Vercel, `DATABASE_URL_UNPOOLED` sudah diisi otomatis |
 | `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | Alternatif jika tidak memakai connection string |
+| `ATTACHMENTS_DISK` | Isi `s3` agar lampiran laporan dan surat disimpan di object storage |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Kredensial akses bucket; simpan hanya sebagai environment variables Vercel |
+| `AWS_DEFAULT_REGION`, `AWS_BUCKET` | Region dan nama bucket S3-compatible |
+| `AWS_ENDPOINT` | Endpoint provider S3-compatible; kosongkan untuk AWS S3 |
+| `AWS_USE_PATH_STYLE_ENDPOINT` | `true` jika diwajibkan oleh provider object storage |
 | `SESSION_DRIVER` | `cookie` (default image, tidak butuh storage/database) |
 | `CACHE_STORE` | `array` |
 | `QUEUE_CONNECTION` | `sync` |
@@ -158,7 +168,15 @@ vercel env pull .env.production
 php artisan migrate --force --seed --env=production
 ```
 
-> **Catatan penyimpanan:** container Vercel bersifat stateless, sehingga file yang diunggah ke disk lokal (`storage/app/public`) tidak awet antar instance/deploy. Untuk produksi, gunakan object storage eksternal (misalnya Vercel Blob atau S3) untuk lampiran dan berkas surat.
+#### Backup database dan penyimpanan lampiran
+
+Container Vercel bersifat stateless. Karena itu, jangan gunakan disk lokal untuk data produksi.
+
+1. **Database:** hubungkan database terkelola seperti Neon, lalu aktifkan backup otomatis atau point-in-time recovery dari dashboard penyedia database. Atur retensi sesuai kebutuhan dan paket layanan; fitur backup database dikelola penyedia, bukan dijalankan oleh aplikasi ini. Uji pemulihan secara berkala.
+2. **Lampiran:** buat bucket S3-compatible yang privat, lalu isi environment variables di atas dengan kredensial berizin minimum. `ATTACHMENTS_DISK=s3` mengarahkan unggahan, unduhan, dan penghapusan lampiran laporan maupun surat ke bucket tersebut. File tetap diunduh melalui aplikasi, bukan lewat URL publik bucket.
+3. **Backup lampiran:** aktifkan versioning/retensi atau replikasi bucket di penyedia object storage. Backup database tidak mencakup berkas lampiran.
+
+Jika sudah ada lampiran di `storage/app/public`, salin seluruh isinya ke bucket dengan struktur folder yang sama **sebelum** mengganti `ATTACHMENTS_DISK` ke `s3`; jangan hapus salinan lokal sampai berhasil diverifikasi. Simpan kredensial hanya di pengaturan Environment Variables Vercel, jangan di Git.
 
 ### Menjalankan Pengujian
 
