@@ -19,9 +19,15 @@
                             <p class="truncate text-[9px] font-medium uppercase tracking-wide text-slate-300 sm:text-[11px]">Monitoring &amp; Control Center</p>
                         </div>
                     </div>
-                    <span class="ml-3 shrink-0 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[10px] font-bold text-emerald-300 ring-1 ring-inset ring-emerald-400/20">
-                        TA {{ now()->year }}
-                    </span>
+                    <div class="ml-3 flex shrink-0 items-center gap-2">
+                        <a href="{{ route('search') }}" class="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1.5 text-[10px] font-bold text-white transition hover:bg-white/15">
+                            <x-icon name="search" class="h-3.5 w-3.5" />
+                            Cari
+                        </a>
+                        <span class="rounded-full bg-emerald-500/15 px-2.5 py-1.5 text-[10px] font-bold text-emerald-300 ring-1 ring-inset ring-emerald-400/20">
+                            TA {{ now()->year }}
+                        </span>
+                    </div>
                 </div>
 
                 <div class="pt-4 sm:pt-5">

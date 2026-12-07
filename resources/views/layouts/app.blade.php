@@ -141,18 +141,16 @@
                     <p class="truncate text-[15px] font-extrabold tracking-tight text-ink-900">@yield('title', 'Dashboard')</p>
                 </div>
 
-                @if(auth()->user()->canManageData())
                 <form action="{{ route('search') }}" method="GET" class="mx-auto min-w-0 flex-1 sm:max-w-md xl:ml-8 xl:mr-0">
-                    <label for="global-search" class="sr-only">Cari laporan atau surat</label>
+                    <label for="global-search" class="sr-only">Cari dashboard, laporan, aset, kendala, atau surat</label>
                     <div class="relative">
                         <x-icon name="search" class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                         <input id="global-search" type="search" name="q" value="{{ request()->routeIs('search') ? request('q') : '' }}"
-                               placeholder="Cari laporan, surat, atau nomor arsip..."
+                               placeholder="Cari dashboard, laporan, aset, kendala, atau surat..."
                                class="input !rounded-xl !bg-slate-50/80 !py-2.5 !pl-10 !pr-10 !text-[13px] focus:!bg-white">
                         <kbd class="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-400 sm:block">/</kbd>
                     </div>
                 </form>
-                @endif
 
                 <div class="flex items-center gap-1.5">
                     @if(auth()->user()->canReview() || auth()->user()->canManageData())

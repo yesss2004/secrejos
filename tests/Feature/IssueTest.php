@@ -57,6 +57,55 @@ class IssueTest extends TestCase
         $this->assertSame([$ownIssue->id], $response->viewData('issues')->getCollection()->pluck('id')->all());
     }
 
+    public function test_global_search_respects_issue_visibility_and_opens_the_selected_issue(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+        $otherOperator = User::factory()->create(['role' => 'operator']);
+        $ownIssue = Issue::create([
+            'user_id' => $operator->id,
+            'title' => 'Gangguan jaringan operator A',
+            'cause' => 'Kabel jaringan terputus.',
+            'priority' => 'tinggi',
+        ]);
+        Issue::create([
+            'user_id' => $otherOperator->id,
+            'title' => 'Gangguan jaringan operator B',
+            'cause' => 'Kabel jaringan rusak.',
+            'priority' => 'sedang',
+        ]);
+
+        $this->actingAs($operator)
+            ->get('/pencarian?q=jaringan')
+            ->assertOk()
+            ->assertSee('Gangguan jaringan operator A')
+            ->assertDontSee('Gangguan jaringan operator B')
+            ->assertSee('record='.$ownIssue->id, false);
+
+        $this->get('/pencarian?q=kendala')
+            ->assertOk()
+            ->assertSee('Gangguan jaringan operator A')
+            ->assertDontSee('Gangguan jaringan operator B');
+
+        $this->get("/kendala?record={$ownIssue->id}")
+            ->assertOk()
+            ->assertSee('Gangguan jaringan operator A')
+            ->assertDontSee('Gangguan jaringan operator B');
+
+        $verifier = User::factory()->create(['role' => 'verifikator']);
+        $this->actingAs($verifier)
+            ->get('/pencarian?q=jaringan')
+            ->assertOk()
+            ->assertSee('Gangguan jaringan operator A')
+            ->assertSee('Gangguan jaringan operator B');
+
+        $leader = User::factory()->create(['role' => 'pimpinan']);
+        $this->actingAs($leader)
+            ->get('/pencarian?q=jaringan')
+            ->assertOk()
+            ->assertDontSee('Gangguan jaringan operator A')
+            ->assertDontSee('Gangguan jaringan operator B');
+    }
+
     public function test_verifier_can_view_and_validate_issues_but_cannot_create_them(): void
     {
         $verifier = User::factory()->create(['role' => 'verifikator']);

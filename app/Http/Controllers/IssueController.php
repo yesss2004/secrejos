@@ -36,6 +36,7 @@ class IssueController extends Controller
                         ->orWhere('follow_up', 'like', "%{$search}%");
                 });
             })
+            ->when($request->filled('record'), fn ($query) => $query->whereKey($request->integer('record')))
             ->when($filters['priority'] ?? null, fn ($query, string $priority) => $query->where('priority', $priority))
             ->when($filters['status'] ?? null, fn ($query, string $status) => $query->where('status', $status))
             ->orderByRaw("CASE status WHEN 'terbuka' THEN 0 WHEN 'ditangani' THEN 1 ELSE 2 END")

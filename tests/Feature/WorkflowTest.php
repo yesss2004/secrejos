@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AssetRecord;
 use App\Models\Letter;
 use App\Models\Report;
 use App\Models\TargetSchedule;
@@ -28,7 +29,9 @@ class WorkflowTest extends TestCase
                 'Kendala',
                 'Target & Jadwal',
                 'Laporan & Rekapitulasi',
-            ]);
+            ])
+            ->assertSee(route('search'), false)
+            ->assertSee('Cari');
     }
 
     public function test_leadership_can_only_open_dashboard_and_reports(): void
@@ -102,6 +105,75 @@ class WorkflowTest extends TestCase
             ->assertOk()
             ->assertSee('Laporan Evaluasi Kinerja Triwulan')
             ->assertSee('Undangan Evaluasi Kinerja');
+    }
+
+    public function test_global_search_finds_assets_and_opens_the_selected_record_for_all_roles(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+        $asset = AssetRecord::create([
+            'user_id' => $operator->id,
+            'section' => 'kendaraan',
+            'category' => 'bbm',
+            'activity_date' => '2026-12-01',
+            'vehicle_brand' => 'YAMAHA NMAX',
+            'license_plate' => 'AB 1234 CD',
+            'vehicle_type' => 'R2',
+            'liters' => 15,
+            'price' => 250000,
+        ]);
+        AssetRecord::create([
+            'user_id' => $operator->id,
+            'section' => 'kendaraan',
+            'category' => 'bbm',
+            'activity_date' => '2026-12-02',
+            'vehicle_brand' => 'HONDA BEAT',
+            'license_plate' => 'AB 5678 EF',
+            'vehicle_type' => 'R2',
+            'liters' => 10,
+            'price' => 150000,
+        ]);
+        Letter::create([
+            'reference_number' => 'SM/ASSET/2026',
+            'title' => 'Surat aset internal',
+            'type' => 'masuk',
+            'classification' => 'Umum',
+            'correspondent' => 'Internal',
+            'letter_date' => '2026-12-01',
+            'status' => 'baru',
+            'user_id' => $operator->id,
+        ]);
+        $leader = User::factory()->create(['role' => 'pimpinan']);
+
+        $this->actingAs($leader)
+            ->get('/pencarian?q=aset')
+            ->assertOk()
+            ->assertSee('YAMAHA NMAX')
+            ->assertSee('record='.$asset->id, false)
+            ->assertDontSee('Surat aset internal')
+            ->assertSee('Cari dashboard, laporan, aset, kendala, atau surat...');
+
+        $this->get("/aset/kendaraan?tab=bbm&record={$asset->id}")
+            ->assertOk()
+            ->assertSee('YAMAHA NMAX')
+            ->assertSee('AB 1234 CD')
+            ->assertDontSee('HONDA BEAT')
+            ->assertDontSee('AB 5678 EF')
+            ->assertDontSee('Tambah Data Kendaraan');
+    }
+
+    public function test_dashboard_is_searchable_and_open_to_every_authenticated_role(): void
+    {
+        foreach (['admin', 'operator', 'staff', 'verifikator', 'pimpinan'] as $role) {
+            $user = User::factory()->create(['role' => $role]);
+
+            $this->actingAs($user)
+                ->get('/pencarian?q=dashboard')
+                ->assertOk()
+                ->assertSee('Dashboard Monitoring')
+                ->assertSee(route('dashboard'), false);
+
+            $this->get('/dashboard')->assertOk();
+        }
     }
 
     public function test_profile_can_be_updated(): void

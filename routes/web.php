@@ -31,6 +31,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
     Route::get('/aset/{section}', [AssetController::class, 'index'])->name('assets.index');
     Route::get('/aset/kendaraan/data', [VehicleController::class, 'index'])->name('vehicles.index');
+    Route::get('/pencarian', SearchController::class)->name('search');
 
     Route::middleware('role:admin,operator')->group(function () {
         Route::post('/aset/{section}', [AssetController::class, 'store'])->name('assets.store');
@@ -43,7 +44,6 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('role:admin,operator')->group(function () {
         Route::get('/monitoring', [MonitoringController::class, 'index'])->name('monitoring.index');
-        Route::get('/pencarian', SearchController::class)->name('search');
         Route::get('/activities', [ActivityController::class, 'index'])->name('activities.index');
     });
 

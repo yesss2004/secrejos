@@ -65,6 +65,9 @@ class AssetController extends Controller
         $recordsQuery = AssetRecord::query()
             ->where('section', $section)
             ->where('category', $category);
+        if ($request->filled('record')) {
+            $recordsQuery->whereKey($request->integer('record'));
+        }
 
         $editing = null;
         if ($request->filled('edit')) {
