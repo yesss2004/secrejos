@@ -147,7 +147,7 @@ Sebelum deploy, siapkan environment variable berikut di Vercel (Project Settings
 | `APP_ENV` | `production` |
 | `APP_DEBUG` | `false` |
 | `LOG_CHANNEL` | `stderr` ( agar log masuk ke Vercel Runtime Logs ) |
-| `DB_CONNECTION` | `pgsql` (PostgreSQL/Neon) atau `mysql` jika memakai MySQL eksternal |
+| `DB_CONNECTION` | `pgsql` (PostgreSQL/Neon) atau `mysql` jika memakai MySQL eksternal; default produksi adalah `pgsql` |
 | `DB_URL` / `DATABASE_URL_UNPOOLED` | Connection string database. Jika memakai integrasi Neon di Vercel, `DATABASE_URL_UNPOOLED` sudah diisi otomatis |
 | `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | Alternatif jika tidak memakai connection string |
 | `ATTACHMENTS_DISK` | Isi `s3` agar lampiran laporan dan surat disimpan di object storage |
