@@ -3,9 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\AssetRecord;
+use App\Models\Vehicle;
 use App\Support\ActivityLogger;
+use App\Support\MoneyInput;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class AssetController extends Controller
@@ -29,9 +32,28 @@ class AssetController extends Controller
         ],
     ];
 
-    private const VEHICLE_TYPES = ['R2', 'R3', 'R6'];
+    private const VEHICLE_TYPES = ['R2', 'R3', 'R4', 'R6'];
 
-    public function index(Request $request, string $section): View
+    private const LOCATIONS = [
+        'Ruang Sekretariat',
+        'Ruang Pendamping',
+        'Ruang Kepala Bidang Kedaruratan dan Logistik',
+        'Ruang Pusdalops',
+        'Ruang Bidang Pencegahan dan Kesiapsiagaan',
+        'Ruang Rehab Rekon',
+        'Ruang Staff Kedaruratan Logistik',
+        'Ruang Record Center',
+        'Ruang Sekretaris',
+        'Ruang RPU',
+        'Ruang TRC',
+        'Ruang Kepala Pelaksana',
+        'Mushola',
+        'Ruang Media Center',
+        'Ruang Sekretaris Badan',
+        'Ruang Rapat Sisi Timur',
+    ];
+
+    public function index(Request $request, string $section): View|RedirectResponse
     {
         $definition = $this->sectionDefinition($section);
         $category = $section === 'kendaraan'
@@ -46,7 +68,15 @@ class AssetController extends Controller
 
         $editing = null;
         if ($request->filled('edit')) {
-            $editing = (clone $recordsQuery)->findOrFail($request->integer('edit'));
+            $editing = (clone $recordsQuery)->find($request->integer('edit'));
+            if (!$editing) {
+                if ($section === 'kendaraan' && $category === 'pemeliharaan') {
+                    return redirect()->route('vehicles.index')
+                        ->with('error', 'Data kendaraan telah dipindahkan ke tab Data Kendaraan. Silakan pilih kendaraan dari daftar tersebut.');
+                }
+
+                abort(404);
+            }
         }
 
         $records = (clone $recordsQuery)
@@ -54,6 +84,10 @@ class AssetController extends Controller
             ->orderByDesc('id')
             ->paginate(10)
             ->withQueryString();
+
+        $vehicleOptions = Vehicle::query()
+            ->orderBy('license_plate')
+            ->get(['license_plate', 'vehicle_type', 'vehicle_brand']);
 
         return view('assets.index', [
             'section' => $section,
@@ -63,6 +97,8 @@ class AssetController extends Controller
             'categoryLabel' => $definition['categories'][$category],
             'records' => $records,
             'editing' => $editing,
+            'locations' => self::LOCATIONS,
+            'vehicleOptions' => $vehicleOptions,
             'canManage' => $request->user()->canManageData(),
         ]);
     }
@@ -85,10 +121,10 @@ class AssetController extends Controller
     public function update(Request $request, string $section, AssetRecord $assetRecord): RedirectResponse
     {
         $this->sectionDefinition($section);
-        [$category, $validated] = $this->validateRecord($request, $section);
+        [$category, $validated] = $this->validateRecord($request, $section, $assetRecord);
         abort_unless($assetRecord->section === $section && $assetRecord->category === $category, 404);
 
-        $assetRecord->update($this->recordValues($section, $category, $validated));
+        $assetRecord->update($this->recordValues($section, $category, $validated, $assetRecord));
         ActivityLogger::log('updated', 'Memperbarui data aset '.$this->recordLabel($assetRecord), $assetRecord);
 
         return $this->redirectToSection($section, $category)
@@ -117,7 +153,7 @@ class AssetController extends Controller
         return self::SECTIONS[$section];
     }
 
-    private function validateRecord(Request $request, string $section): array
+    private function validateRecord(Request $request, string $section, ?AssetRecord $editing = null): array
     {
         $definition = $this->sectionDefinition($section);
         $category = $section === 'kendaraan'
@@ -126,20 +162,30 @@ class AssetController extends Controller
 
         abort_unless(array_key_exists($category, $definition['categories']), 404);
 
+        foreach (['price', 'annual_tax', 'five_year_tax_cost', 'annual_tax_cost'] as $field) {
+            if ($request->exists($field)) {
+                $request->merge([$field => MoneyInput::normalize($request->input($field))]);
+            }
+        }
+
+        $isVehicleMaintenance = $section === 'kendaraan' && $category === 'pemeliharaan';
         $rules = [
-            'activity_date' => ['required', 'date'],
+            'activity_date' => $isVehicleMaintenance ? ['nullable', 'date'] : ['required', 'date'],
         ];
 
         if ($section === 'kendaraan') {
             $rules += [
                 'license_plate' => ['required', 'string', 'max:20'],
                 'vehicle_type' => ['required', 'in:'.implode(',', self::VEHICLE_TYPES)],
+                'vehicle_brand' => ['required', 'string', 'max:100'],
             ];
 
             if ($category === 'pemeliharaan') {
                 $rules += [
-                    'details' => ['required', 'string', 'max:2000'],
-                    'price' => ['nullable', 'numeric', 'min:0', 'max:9999999999999.99'],
+                    'five_year_tax_due_date' => ['nullable', 'date'],
+                    'five_year_tax_cost' => ['nullable', 'numeric', 'min:0', 'max:9999999999999.99'],
+                    'annual_tax_due_date' => ['nullable', 'date'],
+                    'annual_tax_cost' => ['nullable', 'numeric', 'min:0', 'max:9999999999999.99'],
                 ];
             } elseif ($category === 'bbm') {
                 $rules += [
@@ -154,8 +200,13 @@ class AssetController extends Controller
                 ];
             }
         } else {
+            $locations = self::LOCATIONS;
+            if ($editing?->item_name && ! in_array($editing->item_name, $locations, true)) {
+                $locations[] = $editing->item_name;
+            }
+
             $rules += [
-                'item_name' => ['required', 'string', 'max:160'],
+                'item_name' => ['required', 'string', 'max:160', Rule::in($locations)],
                 'details' => ['required', 'string', 'max:2000'],
                 'price' => ['nullable', 'numeric', 'min:0', 'max:9999999999999.99'],
             ];
@@ -164,19 +215,24 @@ class AssetController extends Controller
         return [$category, $request->validate($rules)];
     }
 
-    private function recordValues(string $section, string $category, array $validated): array
+    private function recordValues(string $section, string $category, array $validated, ?AssetRecord $editing = null): array
     {
         return [
             'section' => $section,
             'category' => $category,
-            'activity_date' => $validated['activity_date'],
+            'activity_date' => $validated['activity_date'] ?? $editing?->activity_date?->toDateString() ?? today()->toDateString(),
             'license_plate' => $validated['license_plate'] ?? null,
             'vehicle_type' => $validated['vehicle_type'] ?? null,
+            'vehicle_brand' => $validated['vehicle_brand'] ?? null,
             'item_name' => $validated['item_name'] ?? null,
             'details' => $validated['details'] ?? null,
             'liters' => $validated['liters'] ?? null,
             'price' => $validated['price'] ?? null,
             'annual_tax' => $validated['annual_tax'] ?? null,
+            'five_year_tax_due_date' => $validated['five_year_tax_due_date'] ?? null,
+            'five_year_tax_cost' => $validated['five_year_tax_cost'] ?? null,
+            'annual_tax_due_date' => $validated['annual_tax_due_date'] ?? null,
+            'annual_tax_cost' => $validated['annual_tax_cost'] ?? null,
         ];
     }
 

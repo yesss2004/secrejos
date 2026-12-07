@@ -146,16 +146,18 @@
                                 <p class="mb-3 text-[11px] font-extrabold uppercase tracking-wide text-slate-500">Rincian {{ $sideLabel }}</p>
                                 <div class="grid grid-cols-2 gap-3">
                                     @foreach([
-                                        ["coefficient_$side", 'Koefisien', 'number'],
-                                        ["unit_$side", 'Satuan', 'text'],
-                                        ["unit_price_$side", 'Harga Satuan (Rp)', 'number'],
-                                        ["tax_$side", 'PPN (Rp)', 'number'],
-                                    ] as [$field, $label, $type])
+                                        ["coefficient_$side", 'Koefisien', 'number', false],
+                                        ["unit_$side", 'Satuan', 'text', false],
+                                        ["unit_price_$side", 'Harga Satuan (Rp)', 'number', true],
+                                        ["tax_$side", 'PPN (Rp)', 'number', true],
+                                    ] as [$field, $label, $type, $isMoney])
                                         <div>
                                             <label class="label" for="budget_{{ $index }}_{{ $field }}">{{ $label }} @if($type === 'number')<span class="text-rose-500">*</span>@endif</label>
                                             <input id="budget_{{ $index }}_{{ $field }}" name="budget_lines[{{ $index }}][{{ $field }}]"
                                                    value="{{ old("budget_lines.$index.$field", $row[$field] ?? ($type === 'number' ? 0 : '')) }}"
-                                                   type="{{ $type }}" @if($type === 'number') min="0" step="0.01" data-budget-input="{{ $side }}" @endif
+                                                   type="{{ $isMoney ? 'text' : $type }}"
+                                                   @if($type === 'number') min="0" step="0.01" data-budget-input="{{ $side }}" @endif
+                                                   @if($isMoney) inputmode="decimal" data-money-input placeholder="Contoh: 1.000.000" @endif
                                                    @if($type === 'number') required @endif maxlength="80"
                                                    class="input @if($type === 'number') text-right tabular-nums @endif">
                                         </div>
@@ -218,14 +220,15 @@
                     <p class="mb-3 text-[11px] font-extrabold uppercase tracking-wide text-slate-500">Rincian {{ $sideLabel }}</p>
                     <div class="grid grid-cols-2 gap-3">
                         @foreach([
-                            ["coefficient_$side", 'Koefisien', 'number', '0'],
-                            ["unit_$side", 'Satuan', 'text', ''],
-                            ["unit_price_$side", 'Harga Satuan (Rp)', 'number', '0'],
-                            ["tax_$side", 'PPN (Rp)', 'number', '0'],
-                        ] as [$field, $label, $type, $default])
+                            ["coefficient_$side", 'Koefisien', 'number', '0', false],
+                            ["unit_$side", 'Satuan', 'text', '', false],
+                            ["unit_price_$side", 'Harga Satuan (Rp)', 'number', '0', true],
+                            ["tax_$side", 'PPN (Rp)', 'number', '0', true],
+                        ] as [$field, $label, $type, $default, $isMoney])
                             <div><label class="label">{{ $label }} @if($type === 'number')<span class="text-rose-500">*</span>@endif</label>
-                                <input name="budget_lines[__INDEX__][{{ $field }}]" value="{{ $default }}" type="{{ $type }}"
+                                <input name="budget_lines[__INDEX__][{{ $field }}]" value="{{ $default }}" type="{{ $isMoney ? 'text' : $type }}"
                                        @if($type === 'number') min="0" step="0.01" data-budget-input="{{ $side }}" required @endif
+                                       @if($isMoney) inputmode="decimal" data-money-input placeholder="Contoh: 1.000.000" @endif
                                        maxlength="80" class="input @if($type === 'number') text-right tabular-nums @endif"></div>
                         @endforeach
                     </div>
@@ -249,7 +252,14 @@
                 let beforeTotal = 0;
                 let afterTotal = 0;
                 budgetRows.querySelectorAll('[data-row]').forEach((row) => {
-                    const value = (side, field) => Number(row.querySelector(`[name*="[${field}_${side}]"]`)?.value || 0);
+                    const value = (side, field) => {
+                        const raw = row.querySelector(`[name*="[${field}_${side}]"]`)?.value || 0;
+                        if (field === 'unit_price' || field === 'tax') {
+                            const amount = window.parseIdMoney(raw);
+                            return Number.isFinite(amount) ? amount : 0;
+                        }
+                        return Number(raw);
+                    };
                     const before = value('before', 'coefficient') * value('before', 'unit_price') + value('before', 'tax');
                     const after = value('after', 'coefficient') * value('after', 'unit_price') + value('after', 'tax');
                     beforeTotal += before;
@@ -284,6 +294,7 @@
                     })) + 1;
                     const html = template.innerHTML.split('__INDEX__').join(String(nextIndex));
                     container.insertAdjacentHTML('beforeend', html);
+                    window.initializeMoneyInputs(container.lastElementChild);
                     refreshRowControls();
                 });
             });

@@ -81,6 +81,28 @@ class SubActivityPlanTest extends TestCase
         $this->actingAs($otherStaff)->get("/perencanaan/{$plan->id}/edit")->assertForbidden();
     }
 
+    public function test_plan_accepts_localized_currency_amounts_with_thousands_and_decimals(): void
+    {
+        $staff = User::factory()->create(['role' => 'staff']);
+        $data = $this->validPlanData('1.250.000,50');
+        $data['budget_lines'][0]['tax_before'] = '250.000,75';
+        $data['budget_lines'][0]['unit_price_after'] = '2.500.000';
+        $data['budget_lines'][0]['tax_after'] = '1.250';
+
+        $this->actingAs($staff)
+            ->get('/perencanaan/create')
+            ->assertOk()
+            ->assertSee('data-money-input', false)
+            ->assertSee('Contoh: 1.000.000');
+
+        $this->post('/perencanaan', $data)->assertRedirect();
+
+        $plan = SubActivityPlan::with('budgetLines')->firstOrFail();
+        $this->assertSame(106500043.25, $plan->total_before);
+        $this->assertSame(212501250.0, $plan->total_after);
+        $this->assertStringContainsString('Rp106.500.043,25', $plan->report->description);
+    }
+
     private function validPlanData(string $unitPrice = '23000'): array
     {
         return [

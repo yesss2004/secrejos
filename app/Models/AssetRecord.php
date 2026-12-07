@@ -14,11 +14,16 @@ class AssetRecord extends Model
         'activity_date',
         'license_plate',
         'vehicle_type',
+        'vehicle_brand',
         'item_name',
         'details',
         'liters',
         'price',
         'annual_tax',
+        'five_year_tax_due_date',
+        'five_year_tax_cost',
+        'annual_tax_due_date',
+        'annual_tax_cost',
     ];
 
     protected function casts(): array
@@ -28,6 +33,10 @@ class AssetRecord extends Model
             'liters' => 'decimal:2',
             'price' => 'decimal:2',
             'annual_tax' => 'decimal:2',
+            'five_year_tax_due_date' => 'date',
+            'five_year_tax_cost' => 'decimal:2',
+            'annual_tax_due_date' => 'date',
+            'annual_tax_cost' => 'decimal:2',
         ];
     }
 

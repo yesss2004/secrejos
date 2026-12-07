@@ -9,6 +9,55 @@ const ready = (callback) => {
 };
 
 ready(() => {
+    const parseIdMoney = (value) => {
+        const text = String(value ?? '').trim();
+        if (!text) return null;
+        if (/^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$/.test(text)) {
+            return Number(text.replace(/\./g, '').replace(',', '.'));
+        }
+        if (/^\d+(?:,\d{1,2})$/.test(text)) return Number(text.replace(',', '.'));
+        if (/^\d+(?:\.\d{1,2})?$/.test(text)) return Number(text);
+        return Number.NaN;
+    };
+    const idMoneyFormatter = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
+    const formatIdMoney = (value) => idMoneyFormatter.format(value);
+
+    window.parseIdMoney = parseIdMoney;
+    window.initializeMoneyInputs = (root = document) => {
+        const inputs = root.matches?.('[data-money-input]')
+            ? [root]
+            : root.querySelectorAll('[data-money-input]');
+
+        inputs.forEach((input) => {
+            if (input.dataset.moneyInitialized) return;
+            input.dataset.moneyInitialized = 'true';
+
+            input.addEventListener('focus', () => {
+                const value = parseIdMoney(input.value);
+                if (value !== null && Number.isFinite(value)) input.value = String(value);
+            });
+            input.addEventListener('blur', () => {
+                const value = parseIdMoney(input.value);
+                if (value === null) input.value = '';
+                else if (Number.isFinite(value)) input.value = formatIdMoney(value);
+            });
+
+            const value = parseIdMoney(input.value);
+            if (value !== null && Number.isFinite(value)) input.value = formatIdMoney(value);
+        });
+    };
+
+    window.initializeMoneyInputs();
+    document.querySelectorAll('form').forEach((form) => {
+        form.addEventListener('submit', () => {
+            form.querySelectorAll('[data-money-input]').forEach((input) => {
+                const value = parseIdMoney(input.value);
+                if (value === null) input.value = '';
+                else if (Number.isFinite(value)) input.value = String(value);
+            });
+        });
+    });
+
     /* ------------------------------------------------------------------
      * Sidebar (mobile)
      * ------------------------------------------------------------------ */

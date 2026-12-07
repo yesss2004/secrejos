@@ -11,6 +11,7 @@
 
     @if($section === 'kendaraan')
         <nav class="mb-5 flex flex-wrap gap-2" aria-label="Kategori data kendaraan">
+            <a href="{{ route('vehicles.index') }}" class="btn-secondary !min-h-10">Data Kendaraan</a>
             @foreach($categories as $tab => $label)
                 <a href="{{ route('assets.index', ['section' => $section, 'tab' => $tab]) }}"
                    class="{{ $category === $tab ? 'btn-primary' : 'btn-secondary' }} !min-h-10">
@@ -25,6 +26,15 @@
             $formAction = $editing
                 ? route('assets.update', ['section' => $section, 'assetRecord' => $editing])
                 : route('assets.store', ['section' => $section]);
+            $selectedVehicleType = old('vehicle_type', $editing?->vehicle_type);
+            $selectedVehicleType = in_array($selectedVehicleType, ['R2', 'R3', 'R4', 'R6'], true)
+                ? $selectedVehicleType
+                : null;
+            $selectedVehicleBrand = old('vehicle_brand', $editing?->vehicle_brand);
+            $selectedPlateOptions = $vehicleOptions->where('vehicle_type', $selectedVehicleType);
+            if ($selectedVehicleBrand) {
+                $selectedPlateOptions = $selectedPlateOptions->where('vehicle_brand', $selectedVehicleBrand);
+            }
         @endphp
         <section class="card mb-5 p-4 sm:p-6">
             <div class="mb-4">
@@ -44,48 +54,91 @@
                 @endif
                 @if($section === 'kendaraan')
                     <input type="hidden" name="category" value="{{ $category }}">
-                    <div class="grid gap-4 sm:grid-cols-2">
+                    <div class="grid gap-4 sm:grid-cols-3">
                         <div>
-                            <label for="license_plate" class="label">Nomor Plat <span class="text-rose-500">*</span></label>
-                            <input id="license_plate" name="license_plate" type="text" maxlength="20" required
-                                   value="{{ old('license_plate', $editing?->license_plate) }}"
-                                   placeholder="Contoh: B 1234 XYZ"
-                                   class="input @error('license_plate') !border-rose-400 @enderror">
-                            @error('license_plate')<p class="field-error">{{ $message }}</p>@enderror
+                            <label for="vehicle_brand" class="label">Merk <span class="text-rose-500">*</span></label>
+                            <input id="vehicle_brand" name="vehicle_brand"
+                                   @if($selectedVehicleType) list="vehicle-brands-{{ $selectedVehicleType }}" @endif
+                                   type="text" maxlength="100" required
+                                   value="{{ old('vehicle_brand', $editing?->vehicle_brand) }}"
+                                   class="input @error('vehicle_brand') !border-rose-400 @enderror">
+                            @error('vehicle_brand')<p class="field-error">{{ $message }}</p>@enderror
                         </div>
                         <div>
                             <label for="vehicle_type" class="label">Jenis Kendaraan <span class="text-rose-500">*</span></label>
                             <select id="vehicle_type" name="vehicle_type" required class="select @error('vehicle_type') !border-rose-400 @enderror">
                                 <option value="">Pilih jenis kendaraan</option>
-                                @foreach(['R2', 'R3', 'R6'] as $type)
+                                @foreach(['R2', 'R3', 'R4', 'R6'] as $type)
                                     <option value="{{ $type }}" @selected(old('vehicle_type', $editing?->vehicle_type) === $type)>{{ $type }}</option>
                                 @endforeach
                             </select>
+                            <p class="mt-1 text-xs text-slate-500">Daftar merk dan plat menyesuaikan jenis kendaraan.</p>
                             @error('vehicle_type')<p class="field-error">{{ $message }}</p>@enderror
                         </div>
+                        <div>
+                            <label for="license_plate" class="label">Nomor Plat <span class="text-rose-500">*</span></label>
+                            <input id="license_plate" name="license_plate"
+                                   list="vehicle-plates"
+                                   type="text" maxlength="20" required
+                                   value="{{ old('license_plate', $editing?->license_plate) }}"
+                                   placeholder="Contoh: B 1234 XYZ"
+                                   class="input @error('license_plate') !border-rose-400 @enderror">
+                            @error('license_plate')<p class="field-error">{{ $message }}</p>@enderror
+                        </div>
                     </div>
+                    @foreach(['R2', 'R3', 'R4', 'R6'] as $type)
+                        @php($vehiclesOfType = $vehicleOptions->where('vehicle_type', $type))
+                        <datalist id="vehicle-brands-{{ $type }}">
+                            @foreach($vehiclesOfType->pluck('vehicle_brand')->filter()->unique()->sort()->values() as $brand)
+                                <option value="{{ $brand }}"></option>
+                            @endforeach
+                        </datalist>
+                    @endforeach
+                    <datalist id="vehicle-plates">
+                        @foreach($selectedPlateOptions as $vehicle)
+                        <option value="{{ $vehicle->license_plate }}"
+                                data-vehicle-brand="{{ $vehicle->vehicle_brand }}"
+                                data-vehicle-type="{{ $vehicle->vehicle_type }}"></option>
+                        @endforeach
+                    </datalist>
+                    <datalist id="vehicle-plate-options">
+                        @foreach($vehicleOptions as $vehicle)
+                        <option value="{{ $vehicle->license_plate }}"
+                                data-vehicle-brand="{{ $vehicle->vehicle_brand }}"
+                                data-vehicle-type="{{ $vehicle->vehicle_type }}"></option>
+                        @endforeach
+                    </datalist>
                 @else
                     <div>
                         <label for="item_name" class="label">Nama Unit / Lokasi <span class="text-rose-500">*</span></label>
-                        <input id="item_name" name="item_name" type="text" maxlength="160" required
-                               value="{{ old('item_name', $editing?->item_name) }}"
-                               placeholder="{{ $section === 'pemeliharaan-ac' ? 'Contoh: AC Ruang Rapat' : 'Contoh: Pompa Air Gedung Utama' }}"
-                               class="input @error('item_name') !border-rose-400 @enderror">
+                        <select id="item_name" name="item_name" required class="select @error('item_name') !border-rose-400 @enderror">
+                            <option value="">Pilih nama unit / lokasi</option>
+                            @if($editing && $editing->item_name && !in_array($editing->item_name, $locations, true))
+                                <option value="{{ $editing->item_name }}" @selected(old('item_name', $editing->item_name) === $editing->item_name)>
+                                    {{ $editing->item_name }} (data sebelumnya)
+                                </option>
+                            @endif
+                            @foreach($locations as $location)
+                                <option value="{{ $location }}" @selected(old('item_name', $editing?->item_name) === $location)>{{ $location }}</option>
+                            @endforeach
+                        </select>
                         @error('item_name')<p class="field-error">{{ $message }}</p>@enderror
                     </div>
                 @endif
 
                 <div class="grid gap-4 sm:grid-cols-2">
-                    <div>
-                        <label for="activity_date" class="label">
-                            {{ $section === 'kendaraan' && $category === 'pajak' ? 'Tanggal Pembayaran / Pencatatan' : 'Tanggal' }}
-                            <span class="text-rose-500">*</span>
-                        </label>
-                        <input id="activity_date" name="activity_date" type="date" required
-                               value="{{ old('activity_date', $editing?->activity_date?->format('Y-m-d') ?? today()->toDateString()) }}"
-                               class="input @error('activity_date') !border-rose-400 @enderror">
-                        @error('activity_date')<p class="field-error">{{ $message }}</p>@enderror
-                    </div>
+                    @if(!($section === 'kendaraan' && $category === 'pemeliharaan'))
+                        <div>
+                            <label for="activity_date" class="label">
+                                {{ $section === 'kendaraan' && $category === 'pajak' ? 'Tanggal Pembayaran / Pencatatan' : 'Tanggal' }}
+                                <span class="text-rose-500">*</span>
+                            </label>
+                            <input id="activity_date" name="activity_date" type="date" required
+                                   value="{{ old('activity_date', $editing?->activity_date?->format('Y-m-d') ?? today()->toDateString()) }}"
+                                   class="input @error('activity_date') !border-rose-400 @enderror">
+                            @error('activity_date')<p class="field-error">{{ $message }}</p>@enderror
+                        </div>
+                    @endif
 
                     @if($section === 'kendaraan' && $category === 'bbm')
                         <div>
@@ -97,7 +150,8 @@
                         </div>
                         <div>
                             <label for="price" class="label">Harga <span class="text-rose-500">*</span></label>
-                            <input id="price" name="price" type="number" min="0" step="0.01" required
+                            <input id="price" name="price" type="text" inputmode="decimal" data-money-input
+                                   placeholder="Contoh: 1.000.000" required
                                    value="{{ old('price', $editing?->price) }}"
                                    class="input @error('price') !border-rose-400 @enderror">
                             @error('price')<p class="field-error">{{ $message }}</p>@enderror
@@ -105,15 +159,48 @@
                     @elseif($section === 'kendaraan' && $category === 'pajak')
                         <div>
                             <label for="annual_tax" class="label">Pajak Tahunan <span class="text-rose-500">*</span></label>
-                            <input id="annual_tax" name="annual_tax" type="number" min="0" step="0.01" required
+                            <input id="annual_tax" name="annual_tax" type="text" inputmode="decimal" data-money-input
+                                   placeholder="Contoh: 1.000.000" required
                                    value="{{ old('annual_tax', $editing?->annual_tax) }}"
                                    class="input @error('annual_tax') !border-rose-400 @enderror">
                             @error('annual_tax')<p class="field-error">{{ $message }}</p>@enderror
                         </div>
+                    @elseif($section === 'kendaraan' && $category === 'pemeliharaan')
+                        <div>
+                            <label for="five_year_tax_due_date" class="label">5 Tahunan <span class="text-xs font-medium text-slate-400">Tanggal jatuh tempo</span></label>
+                            <input id="five_year_tax_due_date" name="five_year_tax_due_date" type="date"
+                                   value="{{ old('five_year_tax_due_date', $editing?->five_year_tax_due_date?->format('Y-m-d')) }}"
+                                   class="input @error('five_year_tax_due_date') !border-rose-400 @enderror">
+                            @error('five_year_tax_due_date')<p class="field-error">{{ $message }}</p>@enderror
+                        </div>
+                        <div>
+                            <label for="five_year_tax_cost" class="label">Biaya</label>
+                            <input id="five_year_tax_cost" name="five_year_tax_cost" type="text" inputmode="decimal" data-money-input
+                                   placeholder="Contoh: 1.000.000"
+                                   value="{{ old('five_year_tax_cost', $editing?->five_year_tax_cost) }}"
+                                   class="input @error('five_year_tax_cost') !border-rose-400 @enderror">
+                            @error('five_year_tax_cost')<p class="field-error">{{ $message }}</p>@enderror
+                        </div>
+                        <div>
+                            <label for="annual_tax_due_date" class="label">Tahunan <span class="text-xs font-medium text-slate-400">Tanggal jatuh tempo</span></label>
+                            <input id="annual_tax_due_date" name="annual_tax_due_date" type="date"
+                                   value="{{ old('annual_tax_due_date', $editing?->annual_tax_due_date?->format('Y-m-d')) }}"
+                                   class="input @error('annual_tax_due_date') !border-rose-400 @enderror">
+                            @error('annual_tax_due_date')<p class="field-error">{{ $message }}</p>@enderror
+                        </div>
+                        <div>
+                            <label for="annual_tax_cost" class="label">Biaya</label>
+                            <input id="annual_tax_cost" name="annual_tax_cost" type="text" inputmode="decimal" data-money-input
+                                   placeholder="Contoh: 1.000.000"
+                                   value="{{ old('annual_tax_cost', $editing?->annual_tax_cost) }}"
+                                   class="input @error('annual_tax_cost') !border-rose-400 @enderror">
+                            @error('annual_tax_cost')<p class="field-error">{{ $message }}</p>@enderror
+                        </div>
                     @elseif($section !== 'kendaraan' || $category === 'pemeliharaan')
                         <div>
                             <label for="price" class="label">Biaya</label>
-                            <input id="price" name="price" type="number" min="0" step="0.01"
+                            <input id="price" name="price" type="text" inputmode="decimal" data-money-input
+                                   placeholder="Contoh: 1.000.000"
                                    value="{{ old('price', $editing?->price) }}"
                                    class="input @error('price') !border-rose-400 @enderror">
                             @error('price')<p class="field-error">{{ $message }}</p>@enderror
@@ -121,7 +208,7 @@
                     @endif
                 </div>
 
-                @if($section !== 'kendaraan' || $category === 'pemeliharaan')
+                @if($section !== 'kendaraan')
                     <div>
                         <label for="details" class="label">Rincian Pemeliharaan <span class="text-rose-500">*</span></label>
                         <textarea id="details" name="details" rows="3" maxlength="2000" required
@@ -166,11 +253,24 @@
                 <table class="w-full min-w-[720px] text-left text-sm">
                     <thead class="bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-500">
                         <tr>
-                            <th class="px-4 py-3">Tanggal</th>
+                            @if($section !== 'kendaraan' || $category !== 'pemeliharaan')
+                                <th class="px-4 py-3">Tanggal</th>
+                            @endif
                             @if($section === 'kendaraan')
-                                <th class="px-4 py-3">Nomor Plat</th>
-                                <th class="px-4 py-3">Jenis</th>
-                                <th class="px-4 py-3">Rincian</th>
+                                @if($category === 'pemeliharaan')
+                                    <th class="px-4 py-3">Merk</th>
+                                    <th class="px-4 py-3">Plat</th>
+                                    <th class="px-4 py-3">Jenis</th>
+                                    <th class="px-4 py-3">5 Tahunan</th>
+                                    <th class="px-4 py-3">Biaya</th>
+                                    <th class="px-4 py-3">Tahunan</th>
+                                    <th class="px-4 py-3">Biaya</th>
+                                @else
+                                    <th class="px-4 py-3">Merk</th>
+                                    <th class="px-4 py-3">Nomor Plat</th>
+                                    <th class="px-4 py-3">Jenis</th>
+                                    <th class="px-4 py-3">Rincian</th>
+                                @endif
                             @else
                                 <th class="px-4 py-3">Unit / Lokasi</th>
                                 <th class="px-4 py-3">Rincian Pemeliharaan</th>
@@ -182,13 +282,33 @@
                     <tbody class="divide-y divide-slate-100">
                         @foreach($records as $record)
                             <tr class="align-top">
-                                <td class="whitespace-nowrap px-4 py-4 text-xs font-medium text-slate-600">
-                                    {{ $record->activity_date->locale('id')->translatedFormat('d M Y') }}
-                                </td>
+                                @if($section !== 'kendaraan' || $category !== 'pemeliharaan')
+                                    <td class="whitespace-nowrap px-4 py-4 text-xs font-medium text-slate-600">
+                                        {{ $record->activity_date->locale('id')->translatedFormat('d M Y') }}
+                                    </td>
+                                @endif
                                 @if($section === 'kendaraan')
-                                    <td class="px-4 py-4 font-bold text-slate-800">{{ $record->license_plate }}</td>
-                                    <td class="px-4 py-4"><span class="badge badge-sky">{{ $record->vehicle_type }}</span></td>
-                                    <td class="px-4 py-4 text-xs text-slate-600">
+                                    @if($category === 'pemeliharaan')
+                                        <td class="px-4 py-4 font-bold text-slate-800">{{ $record->vehicle_brand ?: '—' }}</td>
+                                        <td class="px-4 py-4 font-bold text-slate-800">{{ $record->license_plate }}</td>
+                                        <td class="px-4 py-4"><span class="badge badge-sky">{{ $record->vehicle_type }}</span></td>
+                                        <td class="whitespace-nowrap px-4 py-4 text-xs text-slate-600">
+                                            {{ $record->five_year_tax_due_date?->locale('id')->translatedFormat('d M Y') ?? '—' }}
+                                        </td>
+                                        <td class="whitespace-nowrap px-4 py-4 text-xs font-semibold text-slate-700">
+                                            {{ $record->five_year_tax_cost !== null ? 'Rp'.number_format((float) $record->five_year_tax_cost, 0, ',', '.') : '—' }}
+                                        </td>
+                                        <td class="whitespace-nowrap px-4 py-4 text-xs text-slate-600">
+                                            {{ $record->annual_tax_due_date?->locale('id')->translatedFormat('d M Y') ?? '—' }}
+                                        </td>
+                                        <td class="whitespace-nowrap px-4 py-4 text-xs font-semibold text-slate-700">
+                                            {{ $record->annual_tax_cost !== null ? 'Rp'.number_format((float) $record->annual_tax_cost, 0, ',', '.') : '—' }}
+                                        </td>
+                                    @else
+                                        <td class="px-4 py-4 font-bold text-slate-800">{{ $record->vehicle_brand ?: '—' }}</td>
+                                        <td class="px-4 py-4 font-bold text-slate-800">{{ $record->license_plate }}</td>
+                                        <td class="px-4 py-4"><span class="badge badge-sky">{{ $record->vehicle_type }}</span></td>
+                                        <td class="px-4 py-4 text-xs text-slate-600">
                                         @if($category === 'bbm')
                                             <p class="font-bold">{{ number_format((float) $record->liters, 2, ',', '.') }} liter</p>
                                             <p class="mt-1">Harga: Rp{{ number_format((float) $record->price, 0, ',', '.') }}</p>
@@ -201,7 +321,8 @@
                                         @if($record->details && $category !== 'pemeliharaan')
                                             <p class="mt-1 whitespace-pre-line text-slate-400">{{ $record->details }}</p>
                                         @endif
-                                    </td>
+                                        </td>
+                                    @endif
                                 @else
                                     <td class="px-4 py-4 font-bold text-slate-800">{{ $record->item_name }}</td>
                                     <td class="px-4 py-4 whitespace-pre-line text-xs text-slate-600">{{ $record->details }}</td>
@@ -240,4 +361,74 @@
             />
         @endif
     </section>
+    @if($section === 'kendaraan' && $canManage)
+        <script>
+            const plateInput = document.getElementById('license_plate');
+            const vehicleTypeSelect = document.getElementById('vehicle_type');
+            const vehicleBrandInput = document.getElementById('vehicle_brand');
+            const supportedVehicleTypes = ['R2', 'R3', 'R4', 'R6'];
+            const plateSuggestions = document.getElementById('vehicle-plates');
+            const savedVehicleOptions = Array.from(document.querySelectorAll('#vehicle-plate-options option'));
+
+            const updateVehicleSuggestions = (clearMismatchedValues = false) => {
+                const type = vehicleTypeSelect.value;
+                if (!supportedVehicleTypes.includes(type)) {
+                    if (vehicleBrandInput) {
+                        vehicleBrandInput.removeAttribute('list');
+                        if (clearMismatchedValues) vehicleBrandInput.value = '';
+                    }
+                    plateInput.removeAttribute('list');
+                    if (clearMismatchedValues) plateInput.value = '';
+                    plateSuggestions.replaceChildren();
+                    return;
+                }
+
+                const brandOptions = document.getElementById(`vehicle-brands-${type}`);
+                if (vehicleBrandInput) vehicleBrandInput.setAttribute('list', brandOptions.id);
+                plateInput.setAttribute('list', plateSuggestions.id);
+                const vehiclesOfType = savedVehicleOptions.filter(({ dataset }) => dataset.vehicleType === type);
+
+                if (clearMismatchedValues) {
+                    const brands = Array.from(brandOptions.options, ({ value }) => value);
+                    if (vehicleBrandInput && !brands.includes(vehicleBrandInput.value)) vehicleBrandInput.value = '';
+                }
+
+                const selectedBrand = vehicleBrandInput?.value.trim();
+                const matchingVehicles = vehiclesOfType.filter(({ dataset }) => !selectedBrand || dataset.vehicleBrand === selectedBrand);
+                if (clearMismatchedValues && plateInput.value && !matchingVehicles.some(({ value }) => value === plateInput.value)) {
+                    plateInput.value = '';
+                }
+
+                plateSuggestions.replaceChildren(...matchingVehicles.map((option) => option.cloneNode(true)));
+            };
+
+            const applyVehicleDetails = () => {
+                const option = savedVehicleOptions.find(({ value }) => value === plateInput.value);
+                if (!option) return;
+
+                if (vehicleBrandInput) vehicleBrandInput.value = option.dataset.vehicleBrand;
+                vehicleTypeSelect.value = option.dataset.vehicleType;
+                updateVehicleSuggestions();
+            };
+
+            const clearMismatchedPlate = () => {
+                const brand = vehicleBrandInput.value.trim();
+                const validPlates = savedVehicleOptions.filter(({ dataset }) =>
+                    dataset.vehicleType === vehicleTypeSelect.value
+                    && (!brand || dataset.vehicleBrand === brand)
+                );
+                if (plateInput.value && !validPlates.some(({ value }) => value === plateInput.value)) {
+                    plateInput.value = '';
+                }
+                updateVehicleSuggestions();
+            };
+
+            vehicleTypeSelect?.addEventListener('change', () => updateVehicleSuggestions(true));
+            vehicleBrandInput?.addEventListener('input', () => updateVehicleSuggestions());
+            vehicleBrandInput?.addEventListener('change', clearMismatchedPlate);
+            plateInput?.addEventListener('input', applyVehicleDetails);
+            plateInput?.addEventListener('change', applyVehicleDetails);
+            updateVehicleSuggestions();
+        </script>
+    @endif
 @endsection

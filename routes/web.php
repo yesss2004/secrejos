@@ -13,6 +13,7 @@ use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SubActivityPlanController;
 use App\Http\Controllers\TargetScheduleController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\VehicleController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -29,11 +30,15 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
     Route::get('/aset/{section}', [AssetController::class, 'index'])->name('assets.index');
+    Route::get('/aset/kendaraan/data', [VehicleController::class, 'index'])->name('vehicles.index');
 
     Route::middleware('role:admin,operator')->group(function () {
         Route::post('/aset/{section}', [AssetController::class, 'store'])->name('assets.store');
         Route::put('/aset/{section}/{assetRecord}', [AssetController::class, 'update'])->name('assets.update');
         Route::delete('/aset/{section}/{assetRecord}', [AssetController::class, 'destroy'])->name('assets.destroy');
+        Route::post('/aset/kendaraan/data', [VehicleController::class, 'store'])->name('vehicles.store');
+        Route::put('/aset/kendaraan/data/{vehicle}', [VehicleController::class, 'update'])->name('vehicles.update');
+        Route::delete('/aset/kendaraan/data/{vehicle}', [VehicleController::class, 'destroy'])->name('vehicles.destroy');
     });
 
     Route::middleware('role:admin,operator')->group(function () {

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\SubActivityPlan;
 use App\Support\ActivityLogger;
+use App\Support\MoneyInput;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -111,6 +112,23 @@ class SubActivityPlanController extends Controller
 
     private function validatePlan(Request $request): array
     {
+        $budgetLines = $request->input('budget_lines');
+        if (is_array($budgetLines)) {
+            foreach ($budgetLines as $index => $line) {
+                if (!is_array($line)) {
+                    continue;
+                }
+
+                foreach (['unit_price_before', 'tax_before', 'unit_price_after', 'tax_after'] as $field) {
+                    if (array_key_exists($field, $line)) {
+                        $budgetLines[$index][$field] = MoneyInput::normalize($line[$field]);
+                    }
+                }
+            }
+
+            $request->merge(['budget_lines' => $budgetLines]);
+        }
+
         return $request->validate([
             'plan.year' => ['required', 'integer', 'digits:4', 'min:2000', 'max:'.(now()->year + 5)],
             'plan.organization_unit' => ['required', 'string', 'max:160'],
