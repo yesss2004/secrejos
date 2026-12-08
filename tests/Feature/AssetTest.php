@@ -60,6 +60,7 @@ class AssetTest extends TestCase
                 'vehicle_brand' => $brand,
             ]);
         }
+
         $editing = AssetRecord::create([
             'user_id' => $operator->id,
             'section' => 'kendaraan',
@@ -92,6 +93,39 @@ class AssetTest extends TestCase
         $this->assertStringContainsString('AB 2568 IF', $plateOptions[1]);
         $this->assertStringNotContainsString('AB 2757 UH', $plateOptions[1]);
         $this->assertStringNotContainsString('AB 2321 IF', $plateOptions[1]);
+    }
+
+    public function test_bbm_form_suggests_registered_and_previous_vehicle_details(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+        Vehicle::create([
+            'user_id' => $operator->id,
+            'license_plate' => 'AB 1234 CD',
+            'vehicle_type' => 'R2',
+            'vehicle_brand' => 'HONDA',
+        ]);
+        AssetRecord::create([
+            'user_id' => $operator->id,
+            'section' => 'kendaraan',
+            'category' => 'bbm',
+            'activity_date' => '2026-11-10',
+            'license_plate' => 'AB 5678 EF',
+            'vehicle_type' => 'R4',
+            'vehicle_brand' => 'TOYOTA',
+            'liters' => 10,
+            'unit_price' => 15000,
+            'price' => 150000,
+        ]);
+
+        $this->actingAs($operator)
+            ->get('/aset/kendaraan?tab=bbm')
+            ->assertOk()
+            ->assertSee('list="bbm-vehicle-brands"', false)
+            ->assertSee('list="bbm-vehicle-plates"', false)
+            ->assertSee('value="AB 1234 CD"', false)
+            ->assertSee('value="AB 5678 EF"', false)
+            ->assertSee('value="HONDA"', false)
+            ->assertSee('value="TOYOTA"', false);
     }
 
     public function test_operator_can_manage_vehicle_master_data(): void
@@ -195,7 +229,7 @@ class AssetTest extends TestCase
             ->get('/aset/kendaraan?tab=bbm&month=2&year=2026')
             ->assertOk()
             ->assertSee('B 1111 ABC')
-            ->assertDontSee('B 2222 ABC')
+            ->assertSee('1 data tercatat')
             ->assertSee('170.000')
             ->assertSee('Total Biaya BBM')
             ->assertSee('Februari');

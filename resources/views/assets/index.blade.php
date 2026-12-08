@@ -88,6 +88,20 @@
                         </div>
                     </div>
                     <p class="help-text">Pilih bulan dan tahun sekali. Setiap baris di bawah adalah transaksi pada tanggal berbeda di periode tersebut.</p>
+                    <p class="help-text">Pilih plat yang pernah digunakan untuk mengisi merk dan jenis otomatis. Baris baru mengikuti merk, plat, dan jenis dari transaksi sebelumnya.</p>
+
+                    <datalist id="bbm-vehicle-brands">
+                        @foreach($vehicleOptions->pluck('vehicle_brand')->filter()->unique()->sort()->values() as $brand)
+                            <option value="{{ $brand }}"></option>
+                        @endforeach
+                    </datalist>
+                    <datalist id="bbm-vehicle-plates">
+                        @foreach($vehicleOptions as $vehicle)
+                            <option value="{{ $vehicle->license_plate }}"
+                                    data-vehicle-brand="{{ $vehicle->vehicle_brand }}"
+                                    data-vehicle-type="{{ $vehicle->vehicle_type }}"></option>
+                        @endforeach
+                    </datalist>
 
                     <div id="bbm-transaction-rows" class="space-y-4">
                         @foreach($transactionRows as $index => $transaction)
@@ -116,13 +130,13 @@
                                     <div>
                                         <label for="bbm-brand-{{ $index }}" class="label">Merk <span class="text-rose-500">*</span></label>
                                         <input id="bbm-brand-{{ $index }}" name="transactions[{{ $index }}][vehicle_brand]" type="text" maxlength="100" required
-                                               value="{{ $transaction['vehicle_brand'] ?? '' }}" class="input @error("transactions.$index.vehicle_brand") !border-rose-400 @enderror">
+                                               list="bbm-vehicle-brands" value="{{ $transaction['vehicle_brand'] ?? '' }}" class="input @error("transactions.$index.vehicle_brand") !border-rose-400 @enderror">
                                         @error("transactions.$index.vehicle_brand")<p class="field-error">{{ $message }}</p>@enderror
                                     </div>
                                     <div>
                                         <label for="bbm-plate-{{ $index }}" class="label">Nomor plat <span class="text-rose-500">*</span></label>
                                         <input id="bbm-plate-{{ $index }}" name="transactions[{{ $index }}][license_plate]" type="text" maxlength="20" required
-                                               value="{{ $transaction['license_plate'] ?? '' }}" placeholder="Contoh: B 1234 XYZ" class="input @error("transactions.$index.license_plate") !border-rose-400 @enderror">
+                                               list="bbm-vehicle-plates" value="{{ $transaction['license_plate'] ?? '' }}" placeholder="Contoh: B 1234 XYZ" data-fuel-plate class="input @error("transactions.$index.license_plate") !border-rose-400 @enderror">
                                         @error("transactions.$index.license_plate")<p class="field-error">{{ $message }}</p>@enderror
                                     </div>
                                     <div>

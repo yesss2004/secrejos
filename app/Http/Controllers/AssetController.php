@@ -102,6 +102,21 @@ class AssetController extends Controller
         $vehicleOptions = Vehicle::query()
             ->orderBy('license_plate')
             ->get(['license_plate', 'vehicle_type', 'vehicle_brand']);
+        if ($section === 'kendaraan' && $category === 'bbm') {
+            $fuelVehicleOptions = AssetRecord::query()
+                ->where('section', 'kendaraan')
+                ->where('category', 'bbm')
+                ->whereNotNull('license_plate')
+                ->whereNotNull('vehicle_type')
+                ->whereNotNull('vehicle_brand')
+                ->get(['license_plate', 'vehicle_type', 'vehicle_brand']);
+
+            $vehicleOptions = $vehicleOptions
+                ->concat($fuelVehicleOptions)
+                ->unique(fn ($vehicle) => $vehicle->license_plate.'|'.$vehicle->vehicle_type.'|'.$vehicle->vehicle_brand)
+                ->sortBy('license_plate')
+                ->values();
+        }
         $fuelYears = $section === 'kendaraan' && $category === 'bbm'
             ? AssetRecord::query()
                 ->where('section', $section)

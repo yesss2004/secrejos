@@ -63,6 +63,7 @@ ready(() => {
     if (fuelRows && addFuelRowButton) {
         const formatCurrency = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
         const getRows = () => Array.from(fuelRows.querySelectorAll('[data-bbm-row]'));
+        const savedVehicleOptions = Array.from(document.querySelectorAll('#bbm-vehicle-plates option'));
 
         const updateFuelTotal = (row) => {
             const liters = Number(row.querySelector('[data-fuel-liters]').value);
@@ -96,6 +97,14 @@ ready(() => {
         const attachFuelRow = (row) => {
             row.querySelector('[data-fuel-liters]').addEventListener('input', () => updateFuelTotal(row));
             row.querySelector('[data-fuel-unit-price]').addEventListener('input', () => updateFuelTotal(row));
+            const plateInput = row.querySelector('[data-fuel-plate]');
+            plateInput.addEventListener('input', () => {
+                const vehicle = savedVehicleOptions.find((option) => option.value === plateInput.value);
+                if (!vehicle) return;
+
+                row.querySelector('[name$="[vehicle_brand]"]').value = vehicle.dataset.vehicleBrand;
+                row.querySelector('[name$="[vehicle_type]"]').value = vehicle.dataset.vehicleType;
+            });
             row.querySelector('[data-remove-bbm-row]').addEventListener('click', () => {
                 row.remove();
                 renumberRows();
