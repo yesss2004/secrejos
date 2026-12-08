@@ -309,14 +309,22 @@ class AssetController extends Controller
             ->with('success', 'Data aset berhasil diperbarui.');
     }
 
-    public function destroy(string $section, AssetRecord $assetRecord): RedirectResponse
+    public function destroy(string $section, int $assetRecord): RedirectResponse
     {
         $this->sectionDefinition($section);
-        abort_unless($assetRecord->section === $section, 404);
+        $record = AssetRecord::query()
+            ->whereKey($assetRecord)
+            ->where('section', $section)
+            ->first();
 
-        $category = $assetRecord->category;
-        $label = $this->recordLabel($assetRecord);
-        $assetRecord->delete();
+        if (! $record) {
+            return redirect()->back()
+                ->with('error', 'Data aset ini sudah tidak ditemukan atau telah dihapus.');
+        }
+
+        $category = $record->category;
+        $label = $this->recordLabel($record);
+        $record->delete();
 
         ActivityLogger::log('deleted', 'Menghapus data aset '.$label);
 

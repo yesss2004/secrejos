@@ -602,6 +602,17 @@ class AssetTest extends TestCase
         $this->assertDatabaseMissing('asset_records', ['id' => $record->id]);
     }
 
+    public function test_deleting_a_missing_asset_record_returns_to_history_with_notice(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+
+        $this->actingAs($operator)
+            ->from('/aset/kendaraan?tab=bbm')
+            ->delete('/aset/kendaraan/9')
+            ->assertRedirect('/aset/kendaraan?tab=bbm')
+            ->assertSessionHas('error', 'Data aset ini sudah tidak ditemukan atau telah dihapus.');
+    }
+
     public function test_operator_can_record_air_conditioner_and_pump_maintenance(): void
     {
         $operator = User::factory()->create(['role' => 'operator']);
