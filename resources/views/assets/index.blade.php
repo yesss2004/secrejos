@@ -88,14 +88,16 @@
                         </div>
                     </div>
                     <p class="help-text">Pilih bulan dan tahun sekali. Setiap baris di bawah adalah transaksi pada tanggal berbeda di periode tersebut.</p>
-                    <p class="help-text">Pilih plat yang pernah digunakan untuk mengisi merk dan jenis otomatis. Baris baru mengikuti merk, plat, dan jenis dari transaksi sebelumnya.</p>
+                    <p class="help-text">Pilih jenis kendaraan dahulu agar saran merk dan plat terpisah. Pilih plat untuk mengisi merk otomatis. Baris baru mengikuti kendaraan dari transaksi sebelumnya.</p>
 
-                    <datalist id="bbm-vehicle-brands">
-                        @foreach($vehicleOptions->pluck('vehicle_brand')->filter()->unique()->sort()->values() as $brand)
-                            <option value="{{ $brand }}"></option>
-                        @endforeach
-                    </datalist>
-                    <datalist id="bbm-vehicle-plates">
+                    @foreach(['R2', 'R3', 'R4', 'R6'] as $type)
+                        <datalist id="bbm-vehicle-brands-{{ $type }}">
+                            @foreach($vehicleOptions->where('vehicle_type', $type)->pluck('vehicle_brand')->filter()->unique()->sort()->values() as $brand)
+                                <option value="{{ $brand }}"></option>
+                            @endforeach
+                        </datalist>
+                    @endforeach
+                    <datalist id="bbm-vehicle-plate-options">
                         @foreach($vehicleOptions as $vehicle)
                             <option value="{{ $vehicle->license_plate }}"
                                     data-vehicle-brand="{{ $vehicle->vehicle_brand }}"
@@ -130,13 +132,15 @@
                                     <div>
                                         <label for="bbm-brand-{{ $index }}" class="label">Merk <span class="text-rose-500">*</span></label>
                                         <input id="bbm-brand-{{ $index }}" name="transactions[{{ $index }}][vehicle_brand]" type="text" maxlength="100" required
-                                               list="bbm-vehicle-brands" value="{{ $transaction['vehicle_brand'] ?? '' }}" class="input @error("transactions.$index.vehicle_brand") !border-rose-400 @enderror">
+                                               @if(in_array($transaction['vehicle_type'] ?? '', ['R2', 'R3', 'R4', 'R6'], true)) list="bbm-vehicle-brands-{{ $transaction['vehicle_type'] }}" @endif
+                                               value="{{ $transaction['vehicle_brand'] ?? '' }}" data-fuel-brand class="input @error("transactions.$index.vehicle_brand") !border-rose-400 @enderror">
                                         @error("transactions.$index.vehicle_brand")<p class="field-error">{{ $message }}</p>@enderror
                                     </div>
                                     <div>
                                         <label for="bbm-plate-{{ $index }}" class="label">Nomor plat <span class="text-rose-500">*</span></label>
                                         <input id="bbm-plate-{{ $index }}" name="transactions[{{ $index }}][license_plate]" type="text" maxlength="20" required
-                                               list="bbm-vehicle-plates" value="{{ $transaction['license_plate'] ?? '' }}" placeholder="Contoh: B 1234 XYZ" data-fuel-plate class="input @error("transactions.$index.license_plate") !border-rose-400 @enderror">
+                                               list="bbm-vehicle-plates-{{ $index }}" value="{{ $transaction['license_plate'] ?? '' }}" placeholder="Contoh: B 1234 XYZ" data-fuel-plate class="input @error("transactions.$index.license_plate") !border-rose-400 @enderror">
+                                        <datalist id="bbm-vehicle-plates-{{ $index }}" data-bbm-plate-suggestions></datalist>
                                         @error("transactions.$index.license_plate")<p class="field-error">{{ $message }}</p>@enderror
                                     </div>
                                     <div>

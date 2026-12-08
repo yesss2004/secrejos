@@ -63,7 +63,7 @@ ready(() => {
     if (fuelRows && addFuelRowButton) {
         const formatCurrency = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
         const getRows = () => Array.from(fuelRows.querySelectorAll('[data-bbm-row]'));
-        const savedVehicleOptions = Array.from(document.querySelectorAll('#bbm-vehicle-plates option'));
+        const savedVehicleOptions = Array.from(document.querySelectorAll('#bbm-vehicle-plate-options option'));
 
         const updateFuelTotal = (row) => {
             const liters = Number(row.querySelector('[data-fuel-liters]').value);
@@ -88,6 +88,9 @@ ready(() => {
                 row.querySelectorAll('label[for]').forEach((label) => {
                     label.htmlFor = label.htmlFor.replace(/-\d+$/, `-${index}`);
                 });
+                const plateSuggestions = row.querySelector('[data-bbm-plate-suggestions]');
+                plateSuggestions.id = `bbm-vehicle-plates-${index}`;
+                row.querySelector('[data-fuel-plate]').setAttribute('list', plateSuggestions.id);
                 row.querySelector('[data-remove-bbm-row]').disabled = rows.length === 1;
                 updateFuelTotal(row);
             });
@@ -97,14 +100,67 @@ ready(() => {
         const attachFuelRow = (row) => {
             row.querySelector('[data-fuel-liters]').addEventListener('input', () => updateFuelTotal(row));
             row.querySelector('[data-fuel-unit-price]').addEventListener('input', () => updateFuelTotal(row));
+            const typeSelect = row.querySelector('[name$="[vehicle_type]"]');
+            const brandInput = row.querySelector('[data-fuel-brand]');
             const plateInput = row.querySelector('[data-fuel-plate]');
+            const plateSuggestions = row.querySelector('[data-bbm-plate-suggestions]');
+
+            const updateVehicleSuggestions = (clearMismatchedValues = false) => {
+                const type = typeSelect.value;
+                const supportedTypes = ['R2', 'R3', 'R4', 'R6'];
+                if (!supportedTypes.includes(type)) {
+                    brandInput.removeAttribute('list');
+                    plateInput.removeAttribute('list');
+                    plateSuggestions.replaceChildren();
+                    if (clearMismatchedValues) {
+                        brandInput.value = '';
+                        plateInput.value = '';
+                    }
+                    return;
+                }
+
+                const brandOptions = document.getElementById(`bbm-vehicle-brands-${type}`);
+                const brands = Array.from(brandOptions.options, ({ value }) => value);
+                brandInput.setAttribute('list', brandOptions.id);
+                plateInput.setAttribute('list', plateSuggestions.id);
+
+                if (clearMismatchedValues && brandInput.value && !brands.includes(brandInput.value)) {
+                    brandInput.value = '';
+                }
+
+                const selectedBrand = brandInput.value.trim();
+                const matchingVehicles = savedVehicleOptions.filter(({ dataset }) =>
+                    dataset.vehicleType === type
+                    && (!selectedBrand || dataset.vehicleBrand === selectedBrand)
+                );
+                if (clearMismatchedValues && plateInput.value && !matchingVehicles.some(({ value }) => value === plateInput.value)) {
+                    plateInput.value = '';
+                }
+
+                plateSuggestions.replaceChildren(...matchingVehicles.map((option) => option.cloneNode(true)));
+            };
+            const clearMismatchedPlate = () => {
+                const matches = savedVehicleOptions.some(({ value, dataset }) =>
+                    value === plateInput.value
+                    && dataset.vehicleType === typeSelect.value
+                    && dataset.vehicleBrand === brandInput.value.trim()
+                );
+                if (plateInput.value && !matches) plateInput.value = '';
+                updateVehicleSuggestions();
+            };
+
             plateInput.addEventListener('input', () => {
-                const vehicle = savedVehicleOptions.find((option) => option.value === plateInput.value);
+                const vehicle = Array.from(plateSuggestions.options).find((option) => option.value === plateInput.value);
                 if (!vehicle) return;
 
-                row.querySelector('[name$="[vehicle_brand]"]').value = vehicle.dataset.vehicleBrand;
-                row.querySelector('[name$="[vehicle_type]"]').value = vehicle.dataset.vehicleType;
+                typeSelect.value = vehicle.dataset.vehicleType;
+                brandInput.value = vehicle.dataset.vehicleBrand;
+                updateVehicleSuggestions();
             });
+            typeSelect.addEventListener('change', () => updateVehicleSuggestions(true));
+            brandInput.addEventListener('input', () => updateVehicleSuggestions());
+            brandInput.addEventListener('change', clearMismatchedPlate);
+            updateVehicleSuggestions();
             row.querySelector('[data-remove-bbm-row]').addEventListener('click', () => {
                 row.remove();
                 renumberRows();

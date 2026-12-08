@@ -117,15 +117,23 @@ class AssetTest extends TestCase
             'price' => 150000,
         ]);
 
-        $this->actingAs($operator)
+        $response = $this->actingAs($operator)
             ->get('/aset/kendaraan?tab=bbm')
             ->assertOk()
-            ->assertSee('list="bbm-vehicle-brands"', false)
-            ->assertSee('list="bbm-vehicle-plates"', false)
+            ->assertSee('id="bbm-vehicle-brands-R2"', false)
+            ->assertSee('id="bbm-vehicle-brands-R4"', false)
+            ->assertSee('id="bbm-vehicle-plates-0"', false)
             ->assertSee('value="AB 1234 CD"', false)
             ->assertSee('value="AB 5678 EF"', false)
             ->assertSee('value="HONDA"', false)
             ->assertSee('value="TOYOTA"', false);
+
+        preg_match('/<datalist id="bbm-vehicle-brands-R2">(.*?)<\/datalist>/s', $response->getContent(), $r2Brands);
+        preg_match('/<datalist id="bbm-vehicle-brands-R4">(.*?)<\/datalist>/s', $response->getContent(), $r4Brands);
+        $this->assertStringContainsString('HONDA', $r2Brands[1]);
+        $this->assertStringNotContainsString('TOYOTA', $r2Brands[1]);
+        $this->assertStringContainsString('TOYOTA', $r4Brands[1]);
+        $this->assertStringNotContainsString('HONDA', $r4Brands[1]);
     }
 
     public function test_operator_can_manage_vehicle_master_data(): void
