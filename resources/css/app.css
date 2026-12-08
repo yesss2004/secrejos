@@ -401,6 +401,45 @@
         -ms-overflow-style: none;
         scrollbar-width: none;
     }
+
+    .asset-table-scroll {
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-x: contain;
+        scrollbar-color: #94a3b8 #f1f5f9;
+        scrollbar-width: thin;
+        touch-action: pan-x pan-y;
+    }
+
+    .asset-records-table {
+        min-width: 100%;
+        table-layout: fixed;
+        width: 100%;
+    }
+
+    .asset-records-table th,
+    .asset-records-table td {
+        overflow-wrap: anywhere;
+    }
+
+    .asset-table-scroll::-webkit-scrollbar {
+        height: 10px;
+    }
+
+    .asset-table-scroll::-webkit-scrollbar-track {
+        background: #f1f5f9;
+    }
+
+    .asset-table-scroll::-webkit-scrollbar-thumb {
+        border: 2px solid #f1f5f9;
+        border-radius: 9999px;
+        background: #94a3b8;
+    }
+
+    @media (max-width: 1279px) {
+        .asset-records-table {
+            min-width: 1040px;
+        }
+    }
 }
 
 @keyframes rise {

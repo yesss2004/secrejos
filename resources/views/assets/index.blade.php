@@ -369,9 +369,9 @@
         </section>
     @endif
 
-    <section class="card overflow-hidden">
+    <section class="card min-w-0 overflow-hidden">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-4 sm:px-5">
-            <div>
+            <div class="min-w-0 flex-1">
                 <h2 class="font-extrabold text-slate-900">Riwayat {{ $sectionLabel }}@if($section === 'kendaraan') · {{ $categoryLabel }}@endif</h2>
                 <p class="mt-0.5 text-xs text-slate-500">{{ $records->total() }} data tercatat</p>
                 @if($totals)
@@ -391,7 +391,7 @@
                     </div>
                 @endif
                 @if($section === 'kendaraan' && $category === 'bbm')
-                    <form method="GET" action="{{ route('assets.index', ['section' => $section]) }}" class="mt-3 flex flex-wrap items-end gap-2">
+                    <form method="GET" action="{{ route('assets.index', ['section' => $section]) }}" class="mt-3 flex w-full flex-wrap items-end gap-2">
                         <input type="hidden" name="tab" value="bbm">
                         <div>
                             <label for="month-filter" class="label">Bulan</label>
@@ -420,73 +420,99 @@
                     </form>
                 @endif
             </div>
-            <div class="flex flex-wrap gap-2">
+            <div class="flex shrink-0 flex-wrap gap-2">
                 <a href="{{ route('assets.export', ['section' => $section, 'tab' => $category, 'month' => $selectedMonth, 'year' => $selectedYear]) }}" class="btn-secondary !min-h-9 !px-3 !text-xs">Excel</a>
                 <a href="{{ route('assets.pdf', ['section' => $section, 'tab' => $category, 'month' => $selectedMonth, 'year' => $selectedYear]) }}" class="btn-secondary !min-h-9 !px-3 !text-xs">Unduh PDF</a>
             </div>
         </div>
 
         @if($records->isNotEmpty())
-            <div class="overflow-x-auto">
-                <table class="w-full min-w-[720px] text-left text-sm">
+            <div class="asset-table-scroll max-w-full overflow-x-auto" tabindex="0" role="region" aria-label="Tabel riwayat aset">
+                <p class="px-4 py-2 text-[10px] font-medium text-slate-400 xl:hidden">Geser tabel ke kiri atau kanan jika ada kolom yang belum terlihat.</p>
+                <table class="asset-records-table w-full table-fixed text-left text-sm">
+                    <colgroup>
+                        @if($section === 'kendaraan')
+                            @if($category === 'pemeliharaan')
+                                <col style="width: {{ $canManage ? '14%' : '16%' }}">
+                                <col style="width: {{ $canManage ? '14%' : '15%' }}">
+                                <col style="width: {{ $canManage ? '10%' : '11%' }}">
+                                <col style="width: 14%">
+                                <col style="width: {{ $canManage ? '11%' : '14%' }}">
+                                <col style="width: 14%">
+                                <col style="width: {{ $canManage ? '11%' : '16%' }}">
+                            @else
+                                <col style="width: {{ $canManage ? '12%' : '14%' }}">
+                                <col style="width: {{ $canManage ? '16%' : '18%' }}">
+                                <col style="width: {{ $canManage ? '16%' : '18%' }}">
+                                <col style="width: {{ $canManage ? '10%' : '12%' }}">
+                                <col style="width: {{ $canManage ? '32%' : '38%' }}">
+                            @endif
+                        @else
+                            <col style="width: {{ $canManage ? '12%' : '14%' }}">
+                            <col style="width: {{ $canManage ? '20%' : '22%' }}">
+                            <col style="width: {{ $canManage ? '40%' : '44%' }}">
+                            <col style="width: {{ $canManage ? '15%' : '20%' }}">
+                        @endif
+                        @if($canManage)<col style="width: {{ $section === 'kendaraan' && $category === 'pemeliharaan' ? '12%' : ($section === 'kendaraan' ? '14%' : '13%') }}">@endif
+                    </colgroup>
                     <thead class="bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-500">
                         <tr>
                             @if($section !== 'kendaraan' || $category !== 'pemeliharaan')
-                                <th class="px-4 py-3">Tanggal</th>
+                                <th class="px-2 py-3 sm:px-3">Tanggal</th>
                             @endif
                             @if($section === 'kendaraan')
                                 @if($category === 'pemeliharaan')
-                                    <th class="px-4 py-3">Merk</th>
-                                    <th class="px-4 py-3">Plat</th>
-                                    <th class="px-4 py-3">Jenis</th>
-                                    <th class="px-4 py-3">5 Tahunan</th>
-                                    <th class="px-4 py-3">Biaya</th>
-                                    <th class="px-4 py-3">Tahunan</th>
-                                    <th class="px-4 py-3">Biaya</th>
+                                    <th class="px-2 py-3 sm:px-3">Merk</th>
+                                    <th class="px-2 py-3 sm:px-3">Plat</th>
+                                    <th class="px-2 py-3 sm:px-3">Jenis</th>
+                                    <th class="px-2 py-3 sm:px-3">5 Tahunan</th>
+                                    <th class="px-2 py-3 sm:px-3">Biaya</th>
+                                    <th class="px-2 py-3 sm:px-3">Tahunan</th>
+                                    <th class="px-2 py-3 sm:px-3">Biaya</th>
                                 @else
-                                    <th class="px-4 py-3">Merk</th>
-                                    <th class="px-4 py-3">Nomor Plat</th>
-                                    <th class="px-4 py-3">Jenis</th>
-                                    <th class="px-4 py-3">Rincian</th>
+                                    <th class="px-2 py-3 sm:px-3">Merk</th>
+                                    <th class="px-2 py-3 sm:px-3">Nomor Plat</th>
+                                    <th class="px-2 py-3 sm:px-3">Jenis</th>
+                                    <th class="px-2 py-3 sm:px-3">Rincian</th>
                                 @endif
                             @else
-                                <th class="px-4 py-3">Unit / Lokasi</th>
-                                <th class="px-4 py-3">Rincian Pemeliharaan</th>
-                                <th class="px-4 py-3">Biaya</th>
+                                <th class="px-2 py-3 sm:px-3">Unit / Lokasi</th>
+                                <th class="px-2 py-3 sm:px-3">Rincian Pemeliharaan</th>
+                                <th class="px-2 py-3 sm:px-3">Biaya</th>
                             @endif
-                            @if($canManage)<th class="px-4 py-3 text-right">Aksi</th>@endif
+                            @if($canManage)<th class="px-2 py-3 text-right sm:px-3">Aksi</th>@endif
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         @foreach($records as $record)
                             <tr class="align-top">
                                 @if($section !== 'kendaraan' || $category !== 'pemeliharaan')
-                                    <td class="whitespace-nowrap px-4 py-4 text-xs font-medium text-slate-600">
+                                    <td class="break-words px-2 py-3 text-xs font-medium text-slate-600 sm:px-3">
                                         {{ $record->activity_date->locale('id')->translatedFormat('d M Y') }}
                                     </td>
                                 @endif
                                 @if($section === 'kendaraan')
                                     @if($category === 'pemeliharaan')
-                                        <td class="px-4 py-4 font-bold text-slate-800">{{ $record->vehicle_brand ?: '—' }}</td>
-                                        <td class="px-4 py-4 font-bold text-slate-800">{{ $record->license_plate }}</td>
-                                        <td class="px-4 py-4"><span class="badge badge-sky">{{ $record->vehicle_type }}</span></td>
-                                        <td class="whitespace-nowrap px-4 py-4 text-xs text-slate-600">
+                                        <td class="break-words px-2 py-3 font-bold text-slate-800 sm:px-3">{{ $record->vehicle_brand ?: '—' }}</td>
+                                        <td class="break-words px-2 py-3 font-bold text-slate-800 sm:px-3">{{ $record->license_plate }}</td>
+                                        <td class="break-words px-2 py-3 sm:px-3"><span class="badge badge-sky">{{ $record->vehicle_type }}</span></td>
+                                        <td class="break-words px-2 py-3 text-xs text-slate-600 sm:px-3">
                                             {{ $record->five_year_tax_due_date?->locale('id')->translatedFormat('d M Y') ?? '—' }}
                                         </td>
-                                        <td class="whitespace-nowrap px-4 py-4 text-xs font-semibold text-slate-700">
+                                        <td class="break-words px-2 py-3 text-xs font-semibold text-slate-700 sm:px-3">
                                             {{ $record->five_year_tax_cost !== null ? 'Rp'.number_format((float) $record->five_year_tax_cost, 0, ',', '.') : '—' }}
                                         </td>
-                                        <td class="whitespace-nowrap px-4 py-4 text-xs text-slate-600">
+                                        <td class="break-words px-2 py-3 text-xs text-slate-600 sm:px-3">
                                             {{ $record->annual_tax_due_date?->locale('id')->translatedFormat('d M Y') ?? '—' }}
                                         </td>
-                                        <td class="whitespace-nowrap px-4 py-4 text-xs font-semibold text-slate-700">
+                                        <td class="break-words px-2 py-3 text-xs font-semibold text-slate-700 sm:px-3">
                                             {{ $record->annual_tax_cost !== null ? 'Rp'.number_format((float) $record->annual_tax_cost, 0, ',', '.') : '—' }}
                                         </td>
                                     @else
-                                        <td class="px-4 py-4 font-bold text-slate-800">{{ $record->vehicle_brand ?: '—' }}</td>
-                                        <td class="px-4 py-4 font-bold text-slate-800">{{ $record->license_plate }}</td>
-                                        <td class="px-4 py-4"><span class="badge badge-sky">{{ $record->vehicle_type }}</span></td>
-                                        <td class="px-4 py-4 text-xs text-slate-600">
+                                        <td class="break-words px-2 py-3 font-bold text-slate-800 sm:px-3">{{ $record->vehicle_brand ?: '—' }}</td>
+                                        <td class="break-words px-2 py-3 font-bold text-slate-800 sm:px-3">{{ $record->license_plate }}</td>
+                                        <td class="break-words px-2 py-3 sm:px-3"><span class="badge badge-sky">{{ $record->vehicle_type }}</span></td>
+                                        <td class="break-words px-2 py-3 text-xs text-slate-600 sm:px-3 @if($category === 'bbm') [overflow-wrap:anywhere] @endif">
                                         @if($category === 'bbm')
                                             <p class="font-bold">{{ number_format((float) $record->liters, 2, ',', '.') }} liter</p>
                                             @php($unitPrice = $record->unit_price ?? ((float) $record->liters > 0 ? round((float) $record->price / (float) $record->liters, 2) : 0))
@@ -504,14 +530,14 @@
                                         </td>
                                     @endif
                                 @else
-                                    <td class="px-4 py-4 font-bold text-slate-800">{{ $record->item_name }}</td>
-                                    <td class="px-4 py-4 whitespace-pre-line text-xs text-slate-600">{{ $record->details }}</td>
-                                    <td class="whitespace-nowrap px-4 py-4 text-xs font-semibold text-slate-700">
+                                    <td class="break-words px-2 py-3 font-bold text-slate-800 sm:px-3">{{ $record->item_name }}</td>
+                                    <td class="break-words whitespace-pre-line px-2 py-3 text-xs text-slate-600 sm:px-3">{{ $record->details }}</td>
+                                    <td class="break-words px-2 py-3 text-xs font-semibold text-slate-700 sm:px-3">
                                         {{ $record->price !== null ? 'Rp'.number_format((float) $record->price, 0, ',', '.') : '—' }}
                                     </td>
                                 @endif
                                 @if($canManage)
-                                    <td class="whitespace-nowrap px-4 py-3 text-right">
+                                    <td class="whitespace-nowrap px-2 py-3 text-right sm:px-3">
                                         <a href="{{ route('assets.index', ['section' => $section, 'tab' => $category, 'edit' => $record->id]) }}"
                                            class="inline-flex rounded-lg p-2 text-slate-400 transition hover:bg-amber-50 hover:text-amber-700"
                                            title="Edit data">
