@@ -427,7 +427,7 @@
         </div>
 
         @if($records->isNotEmpty())
-            <div class="asset-table-scroll max-w-full overflow-x-auto" tabindex="0" role="region" aria-label="Tabel riwayat aset">
+            <div class="asset-table-scroll max-w-full" tabindex="0" role="region" aria-label="Tabel riwayat aset">
                 <p class="px-4 py-2 text-[10px] font-medium text-slate-400 xl:hidden">Geser tabel ke kiri atau kanan jika ada kolom yang belum terlihat.</p>
                 <table class="asset-records-table w-full table-fixed text-left text-sm">
                     <colgroup>

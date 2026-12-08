@@ -405,9 +405,11 @@
     .asset-table-scroll {
         -webkit-overflow-scrolling: touch;
         overscroll-behavior-x: contain;
+        overflow-x: clip;
         scrollbar-color: #94a3b8 #f1f5f9;
         scrollbar-width: thin;
         touch-action: pan-x pan-y;
+        width: 100%;
     }
 
     .asset-records-table {
@@ -436,6 +438,10 @@
     }
 
     @media (max-width: 1279px) {
+        .asset-table-scroll {
+            overflow-x: auto;
+        }
+
         .asset-records-table {
             min-width: 1040px;
         }
