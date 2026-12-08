@@ -154,7 +154,7 @@ class AssetTest extends TestCase
         $sheet = $this->spreadsheetSheetXml($export);
         $this->assertStringContainsString('B 1011 XYZ', $sheet);
         preg_match('/<c r="E13"><v>([^<]+)<\/v>/', $sheet, $totalLiters);
-        preg_match('/<c r="F13"><v>([^<]+)<\/v>/', $sheet, $totalCost);
+        preg_match('/<c r="G13"><v>([^<]+)<\/v>/', $sheet, $totalCost);
         $this->assertEqualsWithDelta(137.5, (float) $totalLiters[1], 0.001);
         $this->assertEqualsWithDelta(2750000, (float) $totalCost[1], 0.001);
 
@@ -172,6 +172,39 @@ class AssetTest extends TestCase
             ->assertDownload();
 
         $this->assertStringStartsWith('%PDF-', $pdf->getContent());
+    }
+
+    public function test_bbm_monthly_filter_limits_records_and_calculated_totals(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+
+        foreach ([
+            ['activity_date' => '2026-02-10', 'license_plate' => 'B 1111 ABC', 'liters' => 10, 'unit_price' => 17000, 'price' => 170000],
+            ['activity_date' => '2026-03-10', 'license_plate' => 'B 2222 ABC', 'liters' => 8, 'unit_price' => 18000, 'price' => 144000],
+        ] as $record) {
+            AssetRecord::create($record + [
+                'user_id' => $operator->id,
+                'section' => 'kendaraan',
+                'category' => 'bbm',
+                'vehicle_type' => 'R2',
+                'vehicle_brand' => 'HONDA',
+            ]);
+        }
+
+        $this->actingAs($operator)
+            ->get('/aset/kendaraan?tab=bbm&month=2&year=2026')
+            ->assertOk()
+            ->assertSee('B 1111 ABC')
+            ->assertDontSee('B 2222 ABC')
+            ->assertSee('170.000')
+            ->assertSee('Total Biaya BBM')
+            ->assertSee('Februari');
+
+        $this->get('/aset/kendaraan/print?tab=bbm&month=2&year=2026')
+            ->assertOk()
+            ->assertSee('B 1111 ABC')
+            ->assertDontSee('B 2222 ABC')
+            ->assertSee('Februari 2026');
     }
 
     public function test_vehicle_master_has_excel_export_and_print_views(): void
@@ -321,7 +354,7 @@ class AssetTest extends TestCase
             'vehicle_type' => 'R2',
             'activity_date' => '2026-12-01',
             'liters' => '12.5',
-            'price' => '250.000',
+            'unit_price' => '20.000',
         ])->assertRedirect('/aset/kendaraan?tab=bbm');
 
         $this->actingAs($operator)->post('/aset/kendaraan', [
@@ -340,6 +373,7 @@ class AssetTest extends TestCase
         $this->assertSame('HONDA BEAT', $tax->vehicle_brand);
         $this->assertSame('R2', $fuel->vehicle_type);
         $this->assertSame('12.50', $fuel->liters);
+        $this->assertSame('20000.00', $fuel->unit_price);
         $this->assertSame('250000.00', $fuel->price);
         $this->assertSame('750000.00', $tax->annual_tax);
 
@@ -405,13 +439,15 @@ class AssetTest extends TestCase
             'vehicle_type' => 'R4',
             'activity_date' => '2026-12-01',
             'liters' => '12',
-            'price' => '250000',
+            'unit_price' => '20.000',
         ])->assertRedirect('/aset/kendaraan?tab=bbm')
             ->assertSessionDoesntHaveErrors('vehicle_type');
 
         $this->assertDatabaseHas('asset_records', [
             'category' => 'bbm',
             'vehicle_type' => 'R4',
+            'unit_price' => '20000.00',
+            'price' => '240000.00',
         ]);
     }
 
@@ -436,12 +472,14 @@ class AssetTest extends TestCase
             'vehicle_type' => 'R3',
             'activity_date' => '2026-12-02',
             'liters' => 15,
-            'price' => 300000,
+            'unit_price' => '20.000',
         ])->assertRedirect('/aset/kendaraan?tab=bbm');
 
         $this->assertSame('B 5678 ABC', $record->fresh()->license_plate);
         $this->assertSame('YAMAHA', $record->fresh()->vehicle_brand);
         $this->assertSame('15.00', $record->fresh()->liters);
+        $this->assertSame('20000.00', $record->fresh()->unit_price);
+        $this->assertSame('300000.00', $record->fresh()->price);
 
         $this->delete("/aset/kendaraan/{$record->id}")
             ->assertRedirect('/aset/kendaraan?tab=bbm');

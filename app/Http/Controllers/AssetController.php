@@ -8,13 +8,16 @@ use App\Support\ActivityLogger;
 use App\Support\ExcelWorkbook;
 use App\Support\MoneyInput;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 class AssetController extends Controller
 {
@@ -66,10 +69,12 @@ class AssetController extends Controller
             : 'pemeliharaan';
 
         abort_unless(array_key_exists($category, $definition['categories']), 404);
+        [$month, $year] = $this->periodFilters($request, $section, $category);
 
         $recordsQuery = AssetRecord::query()
             ->where('section', $section)
             ->where('category', $category);
+        $this->applyPeriodFilters($recordsQuery, $month, $year);
         if ($request->filled('record')) {
             $recordsQuery->whereKey($request->integer('record'));
         }
@@ -77,7 +82,7 @@ class AssetController extends Controller
         $editing = null;
         if ($request->filled('edit')) {
             $editing = (clone $recordsQuery)->find($request->integer('edit'));
-            if (!$editing) {
+            if (! $editing) {
                 if ($section === 'kendaraan' && $category === 'pemeliharaan') {
                     return redirect()->route('vehicles.index')
                         ->with('error', 'Data kendaraan telah dipindahkan ke tab Data Kendaraan. Silakan pilih kendaraan dari daftar tersebut.');
@@ -96,6 +101,19 @@ class AssetController extends Controller
         $vehicleOptions = Vehicle::query()
             ->orderBy('license_plate')
             ->get(['license_plate', 'vehicle_type', 'vehicle_brand']);
+        $fuelYears = $section === 'kendaraan' && $category === 'bbm'
+            ? AssetRecord::query()
+                ->where('section', $section)
+                ->where('category', $category)
+                ->distinct()
+                ->orderByDesc('activity_date')
+                ->pluck('activity_date')
+                ->map(fn ($date) => Carbon::parse($date)->year)
+                ->push(now()->year)
+                ->unique()
+                ->sortDesc()
+                ->values()
+            : collect();
 
         return view('assets.index', [
             'section' => $section,
@@ -104,7 +122,10 @@ class AssetController extends Controller
             'category' => $category,
             'categoryLabel' => $definition['categories'][$category],
             'records' => $records,
-            'totals' => $this->assetTotals($section, $category)['items'],
+            'totals' => $this->assetTotals($section, $category, $month, $year)['items'],
+            'selectedMonth' => $month,
+            'selectedYear' => $year,
+            'fuelYears' => $fuelYears,
             'editing' => $editing,
             'locations' => self::LOCATIONS,
             'vehicleOptions' => $vehicleOptions,
@@ -135,6 +156,8 @@ class AssetController extends Controller
             'backUrl' => route('assets.index', [
                 'section' => $section,
                 'tab' => $report['category'],
+                'month' => $report['month'],
+                'year' => $report['year'],
             ]),
         ]);
     }
@@ -208,10 +231,13 @@ class AssetController extends Controller
             : 'pemeliharaan';
 
         abort_unless(array_key_exists($category, $definition['categories']), 404);
+        [$month, $year] = $this->periodFilters($request, $section, $category);
 
-        $records = AssetRecord::query()
+        $recordsQuery = AssetRecord::query()
             ->where('section', $section)
-            ->where('category', $category)
+            ->where('category', $category);
+        $this->applyPeriodFilters($recordsQuery, $month, $year);
+        $records = $recordsQuery
             ->orderByDesc('activity_date')
             ->orderByDesc('id')
             ->get();
@@ -219,6 +245,7 @@ class AssetController extends Controller
         if ($section === 'kendaraan' && $category === 'pemeliharaan') {
             $columns = ['Merk', 'Nomor Plat', 'Jenis', 'Jatuh Tempo 5 Tahunan', 'Biaya 5 Tahunan (Rp)', 'Jatuh Tempo Tahunan', 'Biaya Tahunan (Rp)'];
             $totalFieldsByColumn = [4 => 'five_year_tax_cost', 6 => 'annual_tax_cost'];
+            $numericColumns = array_keys($totalFieldsByColumn);
             $rows = $records->map(fn (AssetRecord $record) => [
                 $record->vehicle_brand,
                 $record->license_plate,
@@ -229,20 +256,23 @@ class AssetController extends Controller
                 $record->annual_tax_cost,
             ])->all();
         } elseif ($section === 'kendaraan' && $category === 'bbm') {
-            $columns = ['Tanggal', 'Merk', 'Nomor Plat', 'Jenis', 'Liter', 'Harga BBM (Rp)', 'Catatan'];
-            $totalFieldsByColumn = [4 => 'liters', 5 => 'price'];
+            $columns = ['Tanggal', 'Merk', 'Nomor Plat', 'Jenis', 'Liter', 'Harga/Liter (Rp)', 'Total BBM (Rp)', 'Catatan'];
+            $totalFieldsByColumn = [4 => 'liters', 6 => 'price'];
+            $numericColumns = [4, 5, 6];
             $rows = $records->map(fn (AssetRecord $record) => [
                 $record->activity_date?->format('d/m/Y'),
                 $record->vehicle_brand,
                 $record->license_plate,
                 $record->vehicle_type,
                 $record->liters,
+                $record->unit_price ?? ($record->liters > 0 ? round((float) $record->price / (float) $record->liters, 2) : null),
                 $record->price,
                 $record->details,
             ])->all();
         } elseif ($section === 'kendaraan' && $category === 'pajak') {
             $columns = ['Tanggal', 'Merk', 'Nomor Plat', 'Jenis', 'Pajak Tahunan (Rp)', 'Catatan'];
             $totalFieldsByColumn = [4 => 'annual_tax'];
+            $numericColumns = array_keys($totalFieldsByColumn);
             $rows = $records->map(fn (AssetRecord $record) => [
                 $record->activity_date?->format('d/m/Y'),
                 $record->vehicle_brand,
@@ -254,6 +284,7 @@ class AssetController extends Controller
         } else {
             $columns = ['Tanggal', 'Unit / Lokasi', 'Rincian Pemeliharaan', 'Biaya (Rp)'];
             $totalFieldsByColumn = [3 => 'price'];
+            $numericColumns = array_keys($totalFieldsByColumn);
             $rows = $records->map(fn (AssetRecord $record) => [
                 $record->activity_date?->format('d/m/Y'),
                 $record->item_name,
@@ -262,25 +293,35 @@ class AssetController extends Controller
             ])->all();
         }
 
-        $summary = $this->assetTotals($section, $category);
+        $summary = $this->assetTotals($section, $category, $month, $year);
         $totalRow = array_fill(0, count($columns), null);
         $totalRow[0] = 'TOTAL ('.$summary['count'].' data)';
         foreach ($totalFieldsByColumn as $column => $field) {
             $totalRow[$column] = $summary['values'][$field];
         }
 
+        $title = 'Riwayat '.$definition['label'].($section === 'kendaraan' ? ' - '.$definition['categories'][$category] : '');
+        if ($month !== null) {
+            $title .= ' - '.Carbon::createFromDate($year ?? now()->year, $month, 1)->locale('id')->translatedFormat('F');
+        }
+        if ($year !== null) {
+            $title .= ' '.$year;
+        }
+
         return [
-            'title' => 'Riwayat '.$definition['label'].($section === 'kendaraan' ? ' - '.$definition['categories'][$category] : ''),
+            'title' => $title,
             'category' => $category,
+            'month' => $month,
+            'year' => $year,
             'columns' => $columns,
             'rows' => $rows,
-            'numericColumns' => array_keys($totalFieldsByColumn),
+            'numericColumns' => $numericColumns,
             'totalRow' => $totalRow,
             'totals' => $summary['items'],
         ];
     }
 
-    private function assetTotals(string $section, string $category): array
+    private function assetTotals(string $section, string $category, ?int $month = null, ?int $year = null): array
     {
         $fields = match (true) {
             $section === 'kendaraan' && $category === 'pemeliharaan' => [
@@ -304,11 +345,11 @@ class AssetController extends Controller
             $selects[] = 'COALESCE(SUM('.$field.'), 0) AS sum_'.$field;
         }
 
-        $summary = AssetRecord::query()
+        $query = AssetRecord::query()
             ->where('section', $section)
-            ->where('category', $category)
-            ->selectRaw(implode(', ', $selects))
-            ->first();
+            ->where('category', $category);
+        $this->applyPeriodFilters($query, $month, $year);
+        $summary = $query->selectRaw(implode(', ', $selects))->first();
 
         $values = [];
         $items = [];
@@ -333,7 +374,7 @@ class AssetController extends Controller
 
         abort_unless(array_key_exists($category, $definition['categories']), 404);
 
-        foreach (['price', 'annual_tax', 'five_year_tax_cost', 'annual_tax_cost'] as $field) {
+        foreach (['price', 'unit_price', 'annual_tax', 'five_year_tax_cost', 'annual_tax_cost'] as $field) {
             if ($request->exists($field)) {
                 $request->merge([$field => MoneyInput::normalize($request->input($field))]);
             }
@@ -361,7 +402,7 @@ class AssetController extends Controller
             } elseif ($category === 'bbm') {
                 $rules += [
                     'liters' => ['required', 'numeric', 'gt:0', 'max:99999999.99'],
-                    'price' => ['required', 'numeric', 'min:0', 'max:9999999999999.99'],
+                    'unit_price' => ['required', 'numeric', 'min:0', 'max:9999999999999.99'],
                     'details' => ['nullable', 'string', 'max:2000'],
                 ];
             } else {
@@ -383,11 +424,23 @@ class AssetController extends Controller
             ];
         }
 
-        return [$category, $request->validate($rules)];
+        $validated = $request->validate($rules);
+        if ($section === 'kendaraan' && $category === 'bbm'
+            && (float) $validated['liters'] * (float) $validated['unit_price'] > 9999999999999.99) {
+            throw ValidationException::withMessages([
+                'unit_price' => 'Total biaya BBM melebihi batas nilai yang dapat disimpan.',
+            ]);
+        }
+
+        return [$category, $validated];
     }
 
     private function recordValues(string $section, string $category, array $validated, ?AssetRecord $editing = null): array
     {
+        $fuelTotal = $section === 'kendaraan' && $category === 'bbm'
+            ? round((float) $validated['liters'] * (float) $validated['unit_price'], 2)
+            : null;
+
         return [
             'section' => $section,
             'category' => $category,
@@ -398,13 +451,41 @@ class AssetController extends Controller
             'item_name' => $validated['item_name'] ?? null,
             'details' => $validated['details'] ?? null,
             'liters' => $validated['liters'] ?? null,
-            'price' => $validated['price'] ?? null,
+            'unit_price' => $section === 'kendaraan' && $category === 'bbm' ? $validated['unit_price'] : null,
+            'price' => $fuelTotal ?? ($validated['price'] ?? null),
             'annual_tax' => $validated['annual_tax'] ?? null,
             'five_year_tax_due_date' => $validated['five_year_tax_due_date'] ?? null,
             'five_year_tax_cost' => $validated['five_year_tax_cost'] ?? null,
             'annual_tax_due_date' => $validated['annual_tax_due_date'] ?? null,
             'annual_tax_cost' => $validated['annual_tax_cost'] ?? null,
         ];
+    }
+
+    private function periodFilters(Request $request, string $section, string $category): array
+    {
+        if ($section !== 'kendaraan' || $category !== 'bbm') {
+            return [null, null];
+        }
+
+        $filters = $request->validate([
+            'month' => ['nullable', 'integer', 'between:1,12'],
+            'year' => ['nullable', 'integer', 'digits:4', 'min:2000', 'max:'.(now()->year + 1)],
+        ]);
+
+        return [
+            isset($filters['month']) ? (int) $filters['month'] : null,
+            isset($filters['year']) ? (int) $filters['year'] : null,
+        ];
+    }
+
+    private function applyPeriodFilters(Builder $query, ?int $month, ?int $year): void
+    {
+        if ($month !== null) {
+            $query->whereMonth('activity_date', $month);
+        }
+        if ($year !== null) {
+            $query->whereYear('activity_date', $year);
+        }
     }
 
     private function recordLabel(AssetRecord $record): string

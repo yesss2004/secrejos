@@ -58,6 +58,26 @@ ready(() => {
         });
     });
 
+    const litersInput = document.getElementById('liters');
+    const unitPriceInput = document.getElementById('unit_price');
+    const fuelTotalPreview = document.getElementById('fuel-total-preview');
+    if (litersInput && unitPriceInput && fuelTotalPreview) {
+        const formatCurrency = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
+        const updateFuelTotal = () => {
+            const liters = Number(litersInput.value);
+            const unitPrice = parseIdMoney(unitPriceInput.value);
+            const total = Number.isFinite(liters) && Number.isFinite(unitPrice)
+                ? Math.round(liters * unitPrice)
+                : 0;
+
+            fuelTotalPreview.textContent = `Rp${formatCurrency.format(total)}`;
+        };
+
+        litersInput.addEventListener('input', updateFuelTotal);
+        unitPriceInput.addEventListener('input', updateFuelTotal);
+        updateFuelTotal();
+    }
+
     /* ------------------------------------------------------------------
      * Sidebar (mobile)
      * ------------------------------------------------------------------ */

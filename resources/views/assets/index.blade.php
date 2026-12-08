@@ -31,6 +31,10 @@
                 ? $selectedVehicleType
                 : null;
             $selectedVehicleBrand = old('vehicle_brand', $editing?->vehicle_brand);
+            $editingUnitPrice = $editing?->unit_price;
+            if ($editing && $editingUnitPrice === null && (float) $editing->liters > 0) {
+                $editingUnitPrice = round((float) $editing->price / (float) $editing->liters, 2);
+            }
             $selectedPlateOptions = $vehicleOptions->where('vehicle_type', $selectedVehicleType);
             if ($selectedVehicleBrand) {
                 $selectedPlateOptions = $selectedPlateOptions->where('vehicle_brand', $selectedVehicleBrand);
@@ -136,6 +140,9 @@
                             <input id="activity_date" name="activity_date" type="date" required
                                    value="{{ old('activity_date', $editing?->activity_date?->format('Y-m-d') ?? today()->toDateString()) }}"
                                    class="input @error('activity_date') !border-rose-400 @enderror">
+                            @if($section === 'kendaraan' && $category === 'bbm')
+                                <p class="help-text">Pilih tanggal transaksi; rekap dapat difilter berdasarkan bulan dan tahun.</p>
+                            @endif
                             @error('activity_date')<p class="field-error">{{ $message }}</p>@enderror
                         </div>
                     @endif
@@ -149,12 +156,16 @@
                             @error('liters')<p class="field-error">{{ $message }}</p>@enderror
                         </div>
                         <div>
-                            <label for="price" class="label">Harga <span class="text-rose-500">*</span></label>
-                            <input id="price" name="price" type="text" inputmode="decimal" data-money-input
-                                   placeholder="Contoh: 1.000.000" required
-                                   value="{{ old('price', $editing?->price) }}"
-                                   class="input @error('price') !border-rose-400 @enderror">
-                            @error('price')<p class="field-error">{{ $message }}</p>@enderror
+                            <label for="unit_price" class="label">Harga BBM per Liter <span class="text-rose-500">*</span></label>
+                            <input id="unit_price" name="unit_price" type="text" inputmode="decimal" data-money-input
+                                   placeholder="Contoh: 15.000" required
+                                   value="{{ old('unit_price', $editingUnitPrice) }}"
+                                   class="input @error('unit_price') !border-rose-400 @enderror">
+                            @error('unit_price')<p class="field-error">{{ $message }}</p>@enderror
+                            <p class="help-text">Total biaya dihitung otomatis dari jumlah liter × harga per liter.</p>
+                            <p class="mt-1 text-xs font-bold text-emerald-700" aria-live="polite">
+                                Perkiraan total: <span id="fuel-total-preview">Rp0</span>
+                            </p>
                         </div>
                     @elseif($section === 'kendaraan' && $category === 'pajak')
                         <div>
@@ -261,10 +272,39 @@
                         @endforeach
                     </div>
                 @endif
+                @if($section === 'kendaraan' && $category === 'bbm')
+                    <form method="GET" action="{{ route('assets.index', ['section' => $section]) }}" class="mt-3 flex flex-wrap items-end gap-2">
+                        <input type="hidden" name="tab" value="bbm">
+                        <div>
+                            <label for="month-filter" class="label">Bulan</label>
+                            <select id="month-filter" name="month" class="select !min-h-9 !py-1.5 !text-xs">
+                                <option value="">Semua bulan</option>
+                                @foreach(range(1, 12) as $monthNumber)
+                                    <option value="{{ $monthNumber }}" @selected($selectedMonth === $monthNumber)>
+                                        {{ \Illuminate\Support\Carbon::createFromDate(2000, $monthNumber, 1)->locale('id')->translatedFormat('F') }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label for="year-filter" class="label">Tahun</label>
+                            <select id="year-filter" name="year" class="select !min-h-9 !py-1.5 !text-xs">
+                                <option value="">Semua tahun</option>
+                                @foreach($fuelYears as $fuelYear)
+                                    <option value="{{ $fuelYear }}" @selected($selectedYear === $fuelYear)>{{ $fuelYear }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <button type="submit" class="btn-secondary !min-h-9 !px-3 !text-xs">Tampilkan</button>
+                        @if($selectedMonth !== null || $selectedYear !== null)
+                            <a href="{{ route('assets.index', ['section' => $section, 'tab' => $category]) }}" class="btn-secondary !min-h-9 !px-3 !text-xs">Hapus filter</a>
+                        @endif
+                    </form>
+                @endif
             </div>
             <div class="flex flex-wrap gap-2">
-                <a href="{{ route('assets.export', ['section' => $section, 'tab' => $category]) }}" class="btn-secondary !min-h-9 !px-3 !text-xs">Excel</a>
-                <a href="{{ route('assets.pdf', ['section' => $section, 'tab' => $category]) }}" class="btn-secondary !min-h-9 !px-3 !text-xs">Unduh PDF</a>
+                <a href="{{ route('assets.export', ['section' => $section, 'tab' => $category, 'month' => $selectedMonth, 'year' => $selectedYear]) }}" class="btn-secondary !min-h-9 !px-3 !text-xs">Excel</a>
+                <a href="{{ route('assets.pdf', ['section' => $section, 'tab' => $category, 'month' => $selectedMonth, 'year' => $selectedYear]) }}" class="btn-secondary !min-h-9 !px-3 !text-xs">Unduh PDF</a>
             </div>
         </div>
 
@@ -331,7 +371,9 @@
                                         <td class="px-4 py-4 text-xs text-slate-600">
                                         @if($category === 'bbm')
                                             <p class="font-bold">{{ number_format((float) $record->liters, 2, ',', '.') }} liter</p>
-                                            <p class="mt-1">Harga: Rp{{ number_format((float) $record->price, 0, ',', '.') }}</p>
+                                            @php($unitPrice = $record->unit_price ?? ((float) $record->liters > 0 ? round((float) $record->price / (float) $record->liters, 2) : 0))
+                                            <p class="mt-1">Harga/liter: Rp{{ number_format((float) $unitPrice, 0, ',', '.') }}</p>
+                                            <p class="mt-1 font-bold text-emerald-700">Total: Rp{{ number_format((float) $record->price, 0, ',', '.') }}</p>
                                         @elseif($category === 'pajak')
                                             <p class="font-bold">Pajak tahunan: Rp{{ number_format((float) $record->annual_tax, 0, ',', '.') }}</p>
                                         @else

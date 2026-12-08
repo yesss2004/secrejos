@@ -18,6 +18,7 @@ class AssetRecord extends Model
         'item_name',
         'details',
         'liters',
+        'unit_price',
         'price',
         'annual_tax',
         'five_year_tax_due_date',
@@ -31,6 +32,7 @@ class AssetRecord extends Model
         return [
             'activity_date' => 'date',
             'liters' => 'decimal:2',
+            'unit_price' => 'decimal:2',
             'price' => 'decimal:2',
             'annual_tax' => 'decimal:2',
             'five_year_tax_due_date' => 'date',

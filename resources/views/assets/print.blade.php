@@ -18,12 +18,13 @@
         th { background: #f0f3f6; }
         tfoot th { background: #e8edf2; }
         body.category-bbm th:nth-child(1) { width: 10%; }
-        body.category-bbm th:nth-child(2) { width: 14%; }
-        body.category-bbm th:nth-child(3) { width: 13%; }
-        body.category-bbm th:nth-child(4) { width: 8%; }
-        body.category-bbm th:nth-child(5) { width: 9%; }
-        body.category-bbm th:nth-child(6) { width: 17%; }
-        body.category-bbm th:nth-child(7) { width: 29%; }
+        body.category-bbm th:nth-child(2) { width: 13%; }
+        body.category-bbm th:nth-child(3) { width: 12%; }
+        body.category-bbm th:nth-child(4) { width: 7%; }
+        body.category-bbm th:nth-child(5) { width: 8%; }
+        body.category-bbm th:nth-child(6) { width: 12%; }
+        body.category-bbm th:nth-child(7) { width: 17%; }
+        body.category-bbm th:nth-child(8) { width: 21%; }
         @media print {
             @page { size: A4 landscape; margin: 0; }
             body { background: #fff; }

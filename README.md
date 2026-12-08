@@ -34,7 +34,7 @@ Aplikasi ini dibuat sebagai solusi terintegrasi bagi sekretariat organisasi/inst
 ### 🧰 Pengelolaan Aset
 - Riwayat aset kendaraan, pemeliharaan AC, dan pemeliharaan pompa air.
 - Kendaraan memiliki kategori pemeliharaan, BBM, dan pajak dengan jenis R2, R3, dan R6.
-- Pencatatan liter dan harga BBM serta nilai pajak tahunan.
+- Pencatatan BBM per tanggal dengan rekap bulanan/tahunan; total biaya dihitung dari liter × harga per liter.
 - Ekspor daftar aset sebagai workbook Excel (.xlsx), pilih kendaraan tertentu untuk dicetak, atau cetak seluruh data.
 
 ### 🔍 Pencarian Global
@@ -144,6 +144,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\serve-shared-db.ps1
 ```
 
 Buka **http://localhost:8000**. Skrip ini mengatur endpoint hanya untuk server proyek tersebut dan memuat ekstensi `pdo_pgsql`; tidak mengubah environment variable Windows. Jika port 8000 masih dipakai server lama, hentikan server itu dengan `Ctrl+C` sebelum menjalankan skrip. Jangan jalankan `migrate:fresh` pada database bersama karena perintah itu menghapus data.
+
+Setelah mengambil pembaruan aplikasi yang menambah kolom harga per liter BBM, jalankan `php artisan migrate` agar skema database lokal ikut diperbarui. Perintah ini menerapkan migrasi yang belum dijalankan tanpa menghapus data.
 
 ### Deploy ke Vercel
 
