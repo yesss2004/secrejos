@@ -29,6 +29,13 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
+    Route::get('/aset/kendaraan/data/export', [VehicleController::class, 'export'])->name('vehicles.export');
+    Route::get('/aset/kendaraan/data/print', [VehicleController::class, 'print'])->name('vehicles.print');
+    Route::post('/aset/kendaraan/data/print', [VehicleController::class, 'printSelected'])->name('vehicles.print.selected');
+    Route::get('/aset/kendaraan/data/print/all', [VehicleController::class, 'printAll'])->name('vehicles.print.all');
+    Route::get('/aset/{section}/export', [AssetController::class, 'export'])->name('assets.export');
+    Route::get('/aset/{section}/pdf', [AssetController::class, 'pdf'])->name('assets.pdf');
+    Route::get('/aset/{section}/print', [AssetController::class, 'print'])->name('assets.print');
     Route::get('/aset/{section}', [AssetController::class, 'index'])->name('assets.index');
     Route::get('/aset/kendaraan/data', [VehicleController::class, 'index'])->name('vehicles.index');
     Route::get('/pencarian', SearchController::class)->name('search');

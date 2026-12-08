@@ -245,6 +245,26 @@
             <div>
                 <h2 class="font-extrabold text-slate-900">Riwayat {{ $sectionLabel }}@if($section === 'kendaraan') · {{ $categoryLabel }}@endif</h2>
                 <p class="mt-0.5 text-xs text-slate-500">{{ $records->total() }} data tercatat</p>
+                @if($totals)
+                    <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
+                        @foreach($totals as $total)
+                            <p>
+                                {{ $total['label'] }}:
+                                <strong class="text-slate-900">
+                                    @if($total['format'] === 'currency')
+                                        Rp{{ number_format((float) $total['value'], 0, ',', '.') }}
+                                    @else
+                                        {{ number_format((float) $total['value'], 2, ',', '.') }} liter
+                                    @endif
+                                </strong>
+                            </p>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <a href="{{ route('assets.export', ['section' => $section, 'tab' => $category]) }}" class="btn-secondary !min-h-9 !px-3 !text-xs">Excel</a>
+                <a href="{{ route('assets.pdf', ['section' => $section, 'tab' => $category]) }}" class="btn-secondary !min-h-9 !px-3 !text-xs">Unduh PDF</a>
             </div>
         </div>
 

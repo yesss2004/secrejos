@@ -35,6 +35,7 @@ Aplikasi ini dibuat sebagai solusi terintegrasi bagi sekretariat organisasi/inst
 - Riwayat aset kendaraan, pemeliharaan AC, dan pemeliharaan pompa air.
 - Kendaraan memiliki kategori pemeliharaan, BBM, dan pajak dengan jenis R2, R3, dan R6.
 - Pencatatan liter dan harga BBM serta nilai pajak tahunan.
+- Ekspor daftar aset sebagai workbook Excel (.xlsx), pilih kendaraan tertentu untuk dicetak, atau cetak seluruh data.
 
 ### 🔍 Pencarian Global
 - Satu kotak pencarian untuk laporan dan surat.
@@ -64,7 +65,7 @@ Aplikasi ini dibuat sebagai solusi terintegrasi bagi sekretariat organisasi/inst
 | Lapisan | Teknologi |
 |---|---|
 | Backend | Laravel 12, PHP 8.2 |
-| Database | MySQL / MariaDB |
+| Database | MySQL / MariaDB / PostgreSQL |
 | Frontend | Blade, Tailwind CSS v4, Vite 7, JavaScript vanilla |
 | Autentikasi | Laravel Auth + middleware peran |
 | Pengujian | PHPUnit / Laravel Test (SQLite in-memory) |
@@ -84,7 +85,7 @@ Admin dapat membuat akun Operator, Verifikator, dan Pimpinan melalui menu **Mana
 ## 🚀 Cara Menjalankan
 
 ### Prasyarat
-- PHP **8.2+** dengan ekstensi `pdo_mysql`, `fileinfo`, `mbstring`, `openssl`
+- PHP **8.2+** dengan ekstensi `pdo_mysql`, `fileinfo`, `mbstring`, `openssl`, `zip`
 - Composer 2
 - Node.js **20+** dan npm
 - MySQL/MariaDB (XAMPP, Laragon, MySQL Server, dsb.)
@@ -131,6 +132,18 @@ Buka **http://localhost:8000** lalu masuk dengan akun demo di atas.
 npm run dev
 php artisan serve
 ```
+
+### Localhost dengan database Neon yang sama seperti Vercel (Windows)
+
+Di `.env` lokal, atur `DB_CONNECTION=pgsql`, `DB_PORT=5432`, dan `DB_URL` ke connection string Neon yang sama dengan `DATABASE_URL_UNPOOLED` di Vercel. Jangan commit atau membagikan connection string; `.env` lokal diabaikan Git.
+
+Jalankan server lokal melalui PowerShell agar endpoint Neon diteruskan ke PHP sejak proses dimulai:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\serve-shared-db.ps1
+```
+
+Buka **http://localhost:8000**. Skrip ini mengatur endpoint hanya untuk server proyek tersebut dan memuat ekstensi `pdo_pgsql`; tidak mengubah environment variable Windows. Jika port 8000 masih dipakai server lama, hentikan server itu dengan `Ctrl+C` sebelum menjalankan skrip. Jangan jalankan `migrate:fresh` pada database bersama karena perintah itu menghapus data.
 
 ### Deploy ke Vercel
 

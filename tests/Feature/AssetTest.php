@@ -6,7 +6,9 @@ use App\Models\AssetRecord;
 use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
+use ZipArchive;
 
 class AssetTest extends TestCase
 {
@@ -28,6 +30,9 @@ class AssetTest extends TestCase
             ->assertSee('Data Kendaraan')
             ->assertSee('Nomor Plat')
             ->assertSee('Jenis Kendaraan')
+            ->assertSee('Excel')
+            ->assertSee('Unduh PDF')
+            ->assertSee('Total Biaya 5 Tahunan')
             ->assertSee('id="vehicle-brands-R2"', false)
             ->assertSee('id="vehicle-plates"', false)
             ->assertSee('id="vehicle-plate-options"', false)
@@ -120,6 +125,173 @@ class AssetTest extends TestCase
             ->assertRedirect('/aset/kendaraan/data');
 
         $this->assertDatabaseMissing('vehicles', ['id' => $vehicle->id]);
+    }
+
+    public function test_asset_export_and_print_include_all_records_for_the_selected_category(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+
+        foreach (range(1, 11) as $index) {
+            AssetRecord::create([
+                'user_id' => $operator->id,
+                'section' => 'kendaraan',
+                'category' => 'bbm',
+                'activity_date' => '2026-12-'.str_pad((string) $index, 2, '0', STR_PAD_LEFT),
+                'license_plate' => 'B 10'.$index.' XYZ',
+                'vehicle_type' => 'R2',
+                'vehicle_brand' => 'BEAT',
+                'liters' => 12.5,
+                'price' => 250000,
+                'details' => 'Catatan '.$index,
+            ]);
+        }
+
+        $export = $this->actingAs($operator)
+            ->get('/aset/kendaraan/export?tab=bbm')
+            ->assertOk()
+            ->assertDownload();
+
+        $sheet = $this->spreadsheetSheetXml($export);
+        $this->assertStringContainsString('B 1011 XYZ', $sheet);
+        preg_match('/<c r="E13"><v>([^<]+)<\/v>/', $sheet, $totalLiters);
+        preg_match('/<c r="F13"><v>([^<]+)<\/v>/', $sheet, $totalCost);
+        $this->assertEqualsWithDelta(137.5, (float) $totalLiters[1], 0.001);
+        $this->assertEqualsWithDelta(2750000, (float) $totalCost[1], 0.001);
+
+        $this->get('/aset/kendaraan/print?tab=bbm')
+            ->assertOk()
+            ->assertSee('B 1011 XYZ')
+            ->assertSee('Catatan 11')
+            ->assertSee('TOTAL (11 data)')
+            ->assertSee('137,50')
+            ->assertSee('Rp2.750.000');
+
+        $pdf = $this->get('/aset/kendaraan/pdf?tab=bbm')
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf')
+            ->assertDownload();
+
+        $this->assertStringStartsWith('%PDF-', $pdf->getContent());
+    }
+
+    public function test_vehicle_master_has_excel_export_and_print_views(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+        $selectedVehicle = Vehicle::create([
+            'user_id' => $operator->id,
+            'license_plate' => 'AB 1234 CD',
+            'vehicle_type' => 'R4',
+            'vehicle_brand' => 'Toyota',
+        ]);
+        Vehicle::create([
+            'user_id' => $operator->id,
+            'license_plate' => 'AB 5678 EF',
+            'vehicle_type' => 'R2',
+            'vehicle_brand' => 'Honda',
+        ]);
+
+        $this->actingAs($operator)
+            ->get('/aset/kendaraan/data')
+            ->assertOk()
+            ->assertSee('Excel')
+            ->assertSee('Cetak');
+
+        $export = $this->get('/aset/kendaraan/data/export')
+            ->assertOk()
+            ->assertDownload();
+        $this->assertStringContainsString('AB 1234 CD', $this->spreadsheetSheetXml($export));
+
+        $this->get('/aset/kendaraan/data/print')
+            ->assertOk()
+            ->assertSee('AB 1234 CD')
+            ->assertSee('AB 5678 EF')
+            ->assertSee('Pilih Kendaraan untuk Dicetak')
+            ->assertSee('Pilih semua');
+
+        $this->from('/aset/kendaraan/data/print')
+            ->post('/aset/kendaraan/data/print', [])
+            ->assertRedirect('/aset/kendaraan/data/print')
+            ->assertSessionHasErrors('vehicles');
+
+        $this->post('/aset/kendaraan/data/print', [
+            'vehicles' => [$selectedVehicle->id],
+        ])
+            ->assertOk()
+            ->assertSee('AB 1234 CD')
+            ->assertDontSee('AB 5678 EF')
+            ->assertSee('Jumlah Kendaraan: 1');
+
+        $this->get('/aset/kendaraan/data/print/all')
+            ->assertOk()
+            ->assertSee('AB 1234 CD')
+            ->assertSee('AB 5678 EF')
+            ->assertSee('Jumlah Kendaraan: 2');
+    }
+
+    public function test_all_asset_sections_and_vehicle_categories_can_be_exported_and_printed(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+        $records = [
+            [
+                'section' => 'kendaraan',
+                'category' => 'pemeliharaan',
+                'activity_date' => '2026-12-01',
+                'license_plate' => 'B 1234 XYZ',
+                'vehicle_type' => 'R4',
+                'vehicle_brand' => 'Toyota',
+                'five_year_tax_due_date' => '2027-01-10',
+                'five_year_tax_cost' => 1500000,
+                'annual_tax_due_date' => '2027-02-15',
+                'annual_tax_cost' => 750000,
+            ],
+            [
+                'section' => 'kendaraan',
+                'category' => 'pajak',
+                'activity_date' => '2026-12-02',
+                'license_plate' => 'B 5678 XYZ',
+                'vehicle_type' => 'R2',
+                'vehicle_brand' => 'Honda',
+                'annual_tax' => 500000,
+            ],
+            [
+                'section' => 'pemeliharaan-ac',
+                'category' => 'pemeliharaan',
+                'activity_date' => '2026-12-03',
+                'item_name' => 'Ruang Sekretariat',
+                'details' => 'Servis AC',
+                'price' => 350000,
+            ],
+            [
+                'section' => 'pemeliharaan-pompa-air',
+                'category' => 'pemeliharaan',
+                'activity_date' => '2026-12-04',
+                'item_name' => 'Ruang TRC',
+                'details' => 'Servis pompa',
+                'price' => 400000,
+            ],
+        ];
+
+        foreach ($records as $record) {
+            AssetRecord::create($record + ['user_id' => $operator->id]);
+        }
+
+        foreach ([
+            ['/aset/kendaraan/export?tab=pemeliharaan', '/aset/kendaraan/print?tab=pemeliharaan', 'B 1234 XYZ'],
+            ['/aset/kendaraan/export?tab=pajak', '/aset/kendaraan/print?tab=pajak', 'B 5678 XYZ'],
+            ['/aset/pemeliharaan-ac/export', '/aset/pemeliharaan-ac/print', 'Ruang Sekretariat'],
+            ['/aset/pemeliharaan-pompa-air/export', '/aset/pemeliharaan-pompa-air/print', 'Ruang TRC'],
+        ] as [$exportUrl, $printUrl, $expected]) {
+            $export = $this->actingAs($operator)
+                ->get($exportUrl)
+                ->assertOk()
+                ->assertDownload();
+            $this->assertStringContainsString($expected, $this->spreadsheetSheetXml($export));
+
+            $this->get($printUrl)
+                ->assertOk()
+                ->assertSee($expected)
+                ->assertSee('TOTAL (1 data)');
+        }
     }
 
     public function test_stale_maintenance_edit_link_redirects_to_vehicle_master(): void
@@ -333,5 +505,20 @@ class AssetTest extends TestCase
             ->assertDontSee('Tambah Data Kendaraan');
 
         $this->post('/aset/kendaraan', [])->assertForbidden();
+    }
+
+    private function spreadsheetSheetXml(TestResponse $response): string
+    {
+        $archive = new ZipArchive;
+        $path = $response->baseResponse->getFile()->getPathname();
+        $this->assertTrue($archive->open($path) === true);
+
+        $sheet = $archive->getFromName('xl/worksheets/sheet1.xml');
+        $archive->close();
+        $response->streamedContent();
+
+        $this->assertIsString($sheet);
+
+        return $sheet;
     }
 }

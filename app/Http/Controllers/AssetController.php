@@ -5,11 +5,16 @@ namespace App\Http\Controllers;
 use App\Models\AssetRecord;
 use App\Models\Vehicle;
 use App\Support\ActivityLogger;
+use App\Support\ExcelWorkbook;
 use App\Support\MoneyInput;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class AssetController extends Controller
 {
@@ -99,11 +104,50 @@ class AssetController extends Controller
             'category' => $category,
             'categoryLabel' => $definition['categories'][$category],
             'records' => $records,
+            'totals' => $this->assetTotals($section, $category)['items'],
             'editing' => $editing,
             'locations' => self::LOCATIONS,
             'vehicleOptions' => $vehicleOptions,
             'canManage' => $request->user()->canManageData(),
         ]);
+    }
+
+    public function export(Request $request, string $section): BinaryFileResponse
+    {
+        $report = $this->reportData($request, $section);
+
+        ActivityLogger::log('exported', 'Mengekspor data aset '.$report['title'].' ke Excel', null, 'download');
+
+        return ExcelWorkbook::download(
+            $report['columns'],
+            $report['rows'],
+            $report['numericColumns'],
+            $report['totalRow'],
+            'aset-'.now()->format('Ymd-His').'.xlsx'
+        );
+    }
+
+    public function print(Request $request, string $section): View
+    {
+        $report = $this->reportData($request, $section);
+
+        return view('assets.print', $report + [
+            'backUrl' => route('assets.index', [
+                'section' => $section,
+                'tab' => $report['category'],
+            ]),
+        ]);
+    }
+
+    public function pdf(Request $request, string $section): Response
+    {
+        $report = $this->reportData($request, $section);
+
+        ActivityLogger::log('exported', 'Mengunduh PDF data aset '.$report['title'], null, 'download');
+
+        return Pdf::loadView('assets.pdf', $report)
+            ->setPaper('a4', 'landscape')
+            ->download(Str::slug($report['title']).'-'.now()->format('Ymd-His').'.pdf');
     }
 
     public function store(Request $request, string $section): RedirectResponse
@@ -154,6 +198,130 @@ class AssetController extends Controller
         abort_unless(isset(self::SECTIONS[$section]), 404);
 
         return self::SECTIONS[$section];
+    }
+
+    private function reportData(Request $request, string $section): array
+    {
+        $definition = $this->sectionDefinition($section);
+        $category = $section === 'kendaraan'
+            ? $request->query('tab', 'pemeliharaan')
+            : 'pemeliharaan';
+
+        abort_unless(array_key_exists($category, $definition['categories']), 404);
+
+        $records = AssetRecord::query()
+            ->where('section', $section)
+            ->where('category', $category)
+            ->orderByDesc('activity_date')
+            ->orderByDesc('id')
+            ->get();
+
+        if ($section === 'kendaraan' && $category === 'pemeliharaan') {
+            $columns = ['Merk', 'Nomor Plat', 'Jenis', 'Jatuh Tempo 5 Tahunan', 'Biaya 5 Tahunan (Rp)', 'Jatuh Tempo Tahunan', 'Biaya Tahunan (Rp)'];
+            $totalFieldsByColumn = [4 => 'five_year_tax_cost', 6 => 'annual_tax_cost'];
+            $rows = $records->map(fn (AssetRecord $record) => [
+                $record->vehicle_brand,
+                $record->license_plate,
+                $record->vehicle_type,
+                $record->five_year_tax_due_date?->format('d/m/Y'),
+                $record->five_year_tax_cost,
+                $record->annual_tax_due_date?->format('d/m/Y'),
+                $record->annual_tax_cost,
+            ])->all();
+        } elseif ($section === 'kendaraan' && $category === 'bbm') {
+            $columns = ['Tanggal', 'Merk', 'Nomor Plat', 'Jenis', 'Liter', 'Harga BBM (Rp)', 'Catatan'];
+            $totalFieldsByColumn = [4 => 'liters', 5 => 'price'];
+            $rows = $records->map(fn (AssetRecord $record) => [
+                $record->activity_date?->format('d/m/Y'),
+                $record->vehicle_brand,
+                $record->license_plate,
+                $record->vehicle_type,
+                $record->liters,
+                $record->price,
+                $record->details,
+            ])->all();
+        } elseif ($section === 'kendaraan' && $category === 'pajak') {
+            $columns = ['Tanggal', 'Merk', 'Nomor Plat', 'Jenis', 'Pajak Tahunan (Rp)', 'Catatan'];
+            $totalFieldsByColumn = [4 => 'annual_tax'];
+            $rows = $records->map(fn (AssetRecord $record) => [
+                $record->activity_date?->format('d/m/Y'),
+                $record->vehicle_brand,
+                $record->license_plate,
+                $record->vehicle_type,
+                $record->annual_tax,
+                $record->details,
+            ])->all();
+        } else {
+            $columns = ['Tanggal', 'Unit / Lokasi', 'Rincian Pemeliharaan', 'Biaya (Rp)'];
+            $totalFieldsByColumn = [3 => 'price'];
+            $rows = $records->map(fn (AssetRecord $record) => [
+                $record->activity_date?->format('d/m/Y'),
+                $record->item_name,
+                $record->details,
+                $record->price,
+            ])->all();
+        }
+
+        $summary = $this->assetTotals($section, $category);
+        $totalRow = array_fill(0, count($columns), null);
+        $totalRow[0] = 'TOTAL ('.$summary['count'].' data)';
+        foreach ($totalFieldsByColumn as $column => $field) {
+            $totalRow[$column] = $summary['values'][$field];
+        }
+
+        return [
+            'title' => 'Riwayat '.$definition['label'].($section === 'kendaraan' ? ' - '.$definition['categories'][$category] : ''),
+            'category' => $category,
+            'columns' => $columns,
+            'rows' => $rows,
+            'numericColumns' => array_keys($totalFieldsByColumn),
+            'totalRow' => $totalRow,
+            'totals' => $summary['items'],
+        ];
+    }
+
+    private function assetTotals(string $section, string $category): array
+    {
+        $fields = match (true) {
+            $section === 'kendaraan' && $category === 'pemeliharaan' => [
+                'five_year_tax_cost' => ['label' => 'Total Biaya 5 Tahunan', 'format' => 'currency'],
+                'annual_tax_cost' => ['label' => 'Total Biaya Tahunan', 'format' => 'currency'],
+            ],
+            $section === 'kendaraan' && $category === 'bbm' => [
+                'liters' => ['label' => 'Total Liter', 'format' => 'liters'],
+                'price' => ['label' => 'Total Biaya BBM', 'format' => 'currency'],
+            ],
+            $section === 'kendaraan' && $category === 'pajak' => [
+                'annual_tax' => ['label' => 'Total Pajak Tahunan', 'format' => 'currency'],
+            ],
+            default => [
+                'price' => ['label' => 'Total Biaya Pemeliharaan', 'format' => 'currency'],
+            ],
+        };
+
+        $selects = ['COUNT(*) AS data_count'];
+        foreach (array_keys($fields) as $field) {
+            $selects[] = 'COALESCE(SUM('.$field.'), 0) AS sum_'.$field;
+        }
+
+        $summary = AssetRecord::query()
+            ->where('section', $section)
+            ->where('category', $category)
+            ->selectRaw(implode(', ', $selects))
+            ->first();
+
+        $values = [];
+        $items = [];
+        foreach ($fields as $field => $definition) {
+            $values[$field] = $summary->{'sum_'.$field};
+            $items[] = $definition + ['value' => $values[$field]];
+        }
+
+        return [
+            'count' => (int) $summary->data_count,
+            'values' => $values,
+            'items' => $items,
+        ];
     }
 
     private function validateRecord(Request $request, string $section, ?AssetRecord $editing = null): array

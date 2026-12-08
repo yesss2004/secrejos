@@ -83,6 +83,10 @@
                 <h2 class="font-extrabold text-slate-900">Daftar Kendaraan</h2>
                 <p class="mt-0.5 text-xs text-slate-500">{{ $vehicles->total() }} kendaraan terdaftar</p>
             </div>
+            <div class="flex flex-wrap gap-2">
+                <a href="{{ route('vehicles.export') }}" class="btn-secondary !min-h-9 !px-3 !text-xs">Excel</a>
+                <a href="{{ route('vehicles.print') }}" class="btn-secondary !min-h-9 !px-3 !text-xs">Pilih Data Cetak</a>
+            </div>
         </div>
         @if($vehicles->isNotEmpty())
             <div class="overflow-x-auto">
