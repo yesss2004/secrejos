@@ -137,7 +137,7 @@ php artisan serve
 
 Di `.env` lokal, atur `DB_CONNECTION=pgsql`, `DB_PORT=5432`, dan `DB_URL` ke connection string Neon yang sama dengan `DATABASE_URL_UNPOOLED` di Vercel. Jangan commit atau membagikan connection string; `.env` lokal diabaikan Git.
 
-Jalankan server lokal melalui PowerShell agar endpoint Neon diteruskan ke PHP sejak proses dimulai:
+PHP Windows dari XAMPP dapat memakai `libpq` lama yang belum mendukung SNI. Untuk kasus ini, Neon memerlukan ID endpoint diteruskan ke PHP sebelum prosesnya dimulai, jadi jangan gunakan `php artisan serve` langsung untuk koneksi Neon. Jalankan server melalui PowerShell; skrip ini mengatur endpoint dan memuat ekstensi PostgreSQL jika belum aktif:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\serve-shared-db.ps1
