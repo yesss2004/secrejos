@@ -58,24 +58,84 @@ ready(() => {
         });
     });
 
-    const litersInput = document.getElementById('liters');
-    const unitPriceInput = document.getElementById('unit_price');
-    const fuelTotalPreview = document.getElementById('fuel-total-preview');
-    if (litersInput && unitPriceInput && fuelTotalPreview) {
+    const fuelRows = document.getElementById('bbm-transaction-rows');
+    const addFuelRowButton = document.getElementById('add-bbm-row');
+    if (fuelRows && addFuelRowButton) {
         const formatCurrency = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
-        const updateFuelTotal = () => {
-            const liters = Number(litersInput.value);
-            const unitPrice = parseIdMoney(unitPriceInput.value);
+        const getRows = () => Array.from(fuelRows.querySelectorAll('[data-bbm-row]'));
+
+        const updateFuelTotal = (row) => {
+            const liters = Number(row.querySelector('[data-fuel-liters]').value);
+            const unitPrice = parseIdMoney(row.querySelector('[data-fuel-unit-price]').value);
             const total = Number.isFinite(liters) && Number.isFinite(unitPrice)
                 ? Math.round(liters * unitPrice)
                 : 0;
 
-            fuelTotalPreview.textContent = `Rp${formatCurrency.format(total)}`;
+            row.querySelector('[data-fuel-total-preview]').textContent = `Rp${formatCurrency.format(total)}`;
         };
 
-        litersInput.addEventListener('input', updateFuelTotal);
-        unitPriceInput.addEventListener('input', updateFuelTotal);
-        updateFuelTotal();
+        const renumberRows = () => {
+            const rows = getRows();
+            rows.forEach((row, index) => {
+                row.querySelector('[data-row-number]').textContent = index + 1;
+                row.querySelectorAll('[name]').forEach((input) => {
+                    input.name = input.name.replace(/transactions\[\d+\]/, `transactions[${index}]`);
+                });
+                row.querySelectorAll('[id]').forEach((input) => {
+                    input.id = input.id.replace(/-\d+$/, `-${index}`);
+                });
+                row.querySelectorAll('label[for]').forEach((label) => {
+                    label.htmlFor = label.htmlFor.replace(/-\d+$/, `-${index}`);
+                });
+                row.querySelector('[data-remove-bbm-row]').disabled = rows.length === 1;
+                updateFuelTotal(row);
+            });
+            addFuelRowButton.disabled = rows.length >= 50;
+        };
+
+        const attachFuelRow = (row) => {
+            row.querySelector('[data-fuel-liters]').addEventListener('input', () => updateFuelTotal(row));
+            row.querySelector('[data-fuel-unit-price]').addEventListener('input', () => updateFuelTotal(row));
+            row.querySelector('[data-remove-bbm-row]').addEventListener('click', () => {
+                row.remove();
+                renumberRows();
+            });
+        };
+
+        getRows().forEach(attachFuelRow);
+        renumberRows();
+
+        addFuelRowButton.addEventListener('click', () => {
+            const rows = getRows();
+            if (rows.length >= 50) return;
+
+            const row = rows[rows.length - 1].cloneNode(true);
+            row.querySelectorAll('.field-error').forEach((error) => error.remove());
+            row.querySelectorAll('input, textarea').forEach((input) => {
+                if (input.matches('[data-fuel-liters], [data-fuel-unit-price], [type="number"], textarea')) {
+                    input.value = '';
+                }
+                input.classList.remove('!border-rose-400');
+            });
+            row.querySelector('[data-fuel-total-preview]').textContent = 'Rp0';
+            fuelRows.append(row);
+            renumberRows();
+            window.initializeMoneyInputs(row);
+            attachFuelRow(row);
+        });
+
+        const monthInput = document.getElementById('fuel-month');
+        const yearInput = document.getElementById('fuel-year');
+        const updateDayLimits = () => {
+            const maxDay = new Date(Number(yearInput.value), Number(monthInput.value), 0).getDate();
+            getRows().forEach((row) => {
+                const dayInput = row.querySelector('[name$="[day]"]');
+                dayInput.max = maxDay;
+            });
+        };
+        monthInput.addEventListener('change', updateDayLimits);
+        yearInput.addEventListener('change', updateDayLimits);
+        updateDayLimits();
     }
 
     /* ------------------------------------------------------------------

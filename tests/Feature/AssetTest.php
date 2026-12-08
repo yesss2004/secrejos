@@ -207,6 +207,78 @@ class AssetTest extends TestCase
             ->assertSee('Februari 2026');
     }
 
+    public function test_operator_can_add_multiple_bbm_transactions_for_one_month(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+
+        $this->actingAs($operator)->post('/aset/kendaraan', [
+            'category' => 'bbm',
+            'month' => 4,
+            'year' => 2026,
+            'transactions' => [
+                [
+                    'day' => 3,
+                    'vehicle_type' => 'R2',
+                    'vehicle_brand' => 'HONDA',
+                    'license_plate' => 'B 1111 ABC',
+                    'liters' => '10',
+                    'unit_price' => '15.000',
+                ],
+                [
+                    'day' => 24,
+                    'vehicle_type' => 'R4',
+                    'vehicle_brand' => 'TOYOTA',
+                    'license_plate' => 'B 2222 ABC',
+                    'liters' => '20.5',
+                    'unit_price' => '16.000',
+                ],
+            ],
+        ])->assertRedirect('/aset/kendaraan?tab=bbm&month=4&year=2026')
+            ->assertSessionHas('success', '2 transaksi BBM berhasil disimpan.');
+
+        $records = AssetRecord::query()->where('category', 'bbm')->orderBy('activity_date')->get();
+        $this->assertCount(2, $records);
+        $this->assertSame('2026-04-03', $records[0]->activity_date->toDateString());
+        $this->assertSame('2026-04-24', $records[1]->activity_date->toDateString());
+        $this->assertSame('150000.00', $records[0]->price);
+        $this->assertSame('16000.00', $records[1]->unit_price);
+        $this->assertSame('328000.00', $records[1]->price);
+
+        $this->get('/aset/kendaraan?tab=bbm&month=4&year=2026')
+            ->assertOk()
+            ->assertSee('30,50 liter')
+            ->assertSee('Rp478.000')
+            ->assertSee('B 1111 ABC')
+            ->assertSee('B 2222 ABC');
+    }
+
+    public function test_bbm_batch_rejects_dates_outside_the_selected_month(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+
+        $this->actingAs($operator)
+            ->from('/aset/kendaraan?tab=bbm')
+            ->post('/aset/kendaraan', [
+                'category' => 'bbm',
+                'month' => 2,
+                'year' => 2026,
+                'transactions' => [
+                    [
+                        'day' => 30,
+                        'vehicle_type' => 'R2',
+                        'vehicle_brand' => 'HONDA',
+                        'license_plate' => 'B 1111 ABC',
+                        'liters' => '10',
+                        'unit_price' => '15.000',
+                    ],
+                ],
+            ])
+            ->assertRedirect('/aset/kendaraan?tab=bbm')
+            ->assertSessionHasErrors('transactions.0.day');
+
+        $this->assertDatabaseCount('asset_records', 0);
+    }
+
     public function test_vehicle_master_has_excel_export_and_print_views(): void
     {
         $operator = User::factory()->create(['role' => 'operator']);
@@ -344,8 +416,9 @@ class AssetTest extends TestCase
         $this->actingAs($operator)
             ->get('/aset/kendaraan?tab=bbm')
             ->assertOk()
-            ->assertSee('name="vehicle_brand"', false)
-            ->assertSee('id="vehicle-brands-R2"', false);
+            ->assertSee('name="transactions[0][vehicle_brand]"', false)
+            ->assertSee('id="bbm-day-0"', false)
+            ->assertSee('Tambah Transaksi');
 
         $this->actingAs($operator)->post('/aset/kendaraan', [
             'category' => 'bbm',

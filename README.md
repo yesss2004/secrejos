@@ -34,7 +34,7 @@ Aplikasi ini dibuat sebagai solusi terintegrasi bagi sekretariat organisasi/inst
 ### 🧰 Pengelolaan Aset
 - Riwayat aset kendaraan, pemeliharaan AC, dan pemeliharaan pompa air.
 - Kendaraan memiliki kategori pemeliharaan, BBM, dan pajak dengan jenis R2, R3, dan R6.
-- Pencatatan BBM per tanggal dengan rekap bulanan/tahunan; total biaya dihitung dari liter × harga per liter.
+- Pencatatan BBM beberapa transaksi sekaligus dalam satu bulan dengan rekap bulanan/tahunan; total biaya dihitung dari liter × harga per liter.
 - Ekspor daftar aset sebagai workbook Excel (.xlsx), pilih kendaraan tertentu untuk dicetak, atau cetak seluruh data.
 
 ### 🔍 Pencarian Global

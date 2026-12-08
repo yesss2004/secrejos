@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -176,6 +177,10 @@ class AssetController extends Controller
     public function store(Request $request, string $section): RedirectResponse
     {
         $this->sectionDefinition($section);
+        if ($section === 'kendaraan' && $request->input('category') === 'bbm' && $request->has('transactions')) {
+            return $this->storeFuelTransactions($request);
+        }
+
         [$category, $validated] = $this->validateRecord($request, $section);
 
         $record = AssetRecord::create($this->recordValues($section, $category, $validated) + [
@@ -186,6 +191,94 @@ class AssetController extends Controller
 
         return $this->redirectToSection($section, $category)
             ->with('success', 'Data aset berhasil ditambahkan.');
+    }
+
+    private function storeFuelTransactions(Request $request): RedirectResponse
+    {
+        $transactions = $request->input('transactions', []);
+        if (is_array($transactions)) {
+            foreach ($transactions as $index => $transaction) {
+                if (is_array($transaction) && array_key_exists('unit_price', $transaction)) {
+                    $transactions[$index]['unit_price'] = MoneyInput::normalize($transaction['unit_price']);
+                }
+            }
+            $request->merge(['transactions' => $transactions]);
+        }
+
+        $validated = $request->validate([
+            'month' => ['required', 'integer', 'between:1,12'],
+            'year' => ['required', 'integer', 'digits:4', 'min:2000', 'max:'.(now()->year + 1)],
+            'transactions' => ['required', 'array', 'min:1', 'max:50'],
+            'transactions.*.day' => ['required', 'integer', 'between:1,31'],
+            'transactions.*.vehicle_brand' => ['required', 'string', 'max:100'],
+            'transactions.*.license_plate' => ['required', 'string', 'max:20'],
+            'transactions.*.vehicle_type' => ['required', 'in:'.implode(',', self::VEHICLE_TYPES)],
+            'transactions.*.liters' => ['required', 'numeric', 'gt:0', 'max:99999999.99'],
+            'transactions.*.unit_price' => ['required', 'numeric', 'min:0', 'max:9999999999999.99'],
+            'transactions.*.details' => ['nullable', 'string', 'max:2000'],
+        ], [
+            'transactions.max' => 'Maksimal 50 transaksi BBM dalam satu kali simpan.',
+            'transactions.*.day.required' => 'Tanggal transaksi wajib diisi.',
+            'transactions.*.vehicle_brand.required' => 'Merk kendaraan wajib diisi.',
+            'transactions.*.license_plate.required' => 'Nomor plat wajib diisi.',
+            'transactions.*.liters.required' => 'Jumlah liter wajib diisi.',
+            'transactions.*.unit_price.required' => 'Harga BBM per liter wajib diisi.',
+        ]);
+
+        foreach ($validated['transactions'] as $index => $transaction) {
+            if (! checkdate((int) $validated['month'], (int) $transaction['day'], (int) $validated['year'])) {
+                throw ValidationException::withMessages([
+                    "transactions.{$index}.day" => 'Tanggal tersebut tidak tersedia pada bulan dan tahun yang dipilih.',
+                ]);
+            }
+
+            if ((float) $transaction['liters'] * (float) $transaction['unit_price'] > 9999999999999.99) {
+                throw ValidationException::withMessages([
+                    "transactions.{$index}.unit_price" => 'Total biaya BBM melebihi batas nilai yang dapat disimpan.',
+                ]);
+            }
+        }
+
+        DB::transaction(function () use ($validated, $request) {
+            foreach ($validated['transactions'] as $transaction) {
+                $total = round((float) $transaction['liters'] * (float) $transaction['unit_price'], 2);
+
+                AssetRecord::create([
+                    'user_id' => $request->user()->id,
+                    'section' => 'kendaraan',
+                    'category' => 'bbm',
+                    'activity_date' => Carbon::createFromDate(
+                        (int) $validated['year'],
+                        (int) $validated['month'],
+                        (int) $transaction['day']
+                    )->toDateString(),
+                    'vehicle_brand' => $transaction['vehicle_brand'],
+                    'license_plate' => $transaction['license_plate'],
+                    'vehicle_type' => $transaction['vehicle_type'],
+                    'liters' => $transaction['liters'],
+                    'unit_price' => $transaction['unit_price'],
+                    'price' => $total,
+                    'details' => $transaction['details'] ?? null,
+                ]);
+            }
+        });
+
+        $period = Carbon::createFromDate((int) $validated['year'], (int) $validated['month'], 1)
+            ->locale('id')
+            ->translatedFormat('F Y');
+        ActivityLogger::log(
+            'created',
+            'Menambahkan '.count($validated['transactions']).' transaksi BBM untuk '.$period
+        );
+
+        return redirect()
+            ->route('assets.index', [
+                'section' => 'kendaraan',
+                'tab' => 'bbm',
+                'month' => $validated['month'],
+                'year' => $validated['year'],
+            ])
+            ->with('success', count($validated['transactions']).' transaksi BBM berhasil disimpan.');
     }
 
     public function update(Request $request, string $section, AssetRecord $assetRecord): RedirectResponse

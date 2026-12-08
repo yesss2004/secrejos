@@ -35,6 +35,13 @@
             if ($editing && $editingUnitPrice === null && (float) $editing->liters > 0) {
                 $editingUnitPrice = round((float) $editing->price / (float) $editing->liters, 2);
             }
+            $isFuelBatch = $section === 'kendaraan' && $category === 'bbm' && !$editing;
+            $transactionRows = old('transactions', [['day' => 1]]);
+            if (!is_array($transactionRows) || $transactionRows === []) {
+                $transactionRows = [['day' => 1]];
+            }
+            $selectedFuelMonth = (int) old('month', now()->month);
+            $selectedFuelYear = (int) old('year', now()->year);
             $selectedPlateOptions = $vehicleOptions->where('vehicle_type', $selectedVehicleType);
             if ($selectedVehicleBrand) {
                 $selectedPlateOptions = $selectedPlateOptions->where('vehicle_brand', $selectedVehicleBrand);
@@ -56,7 +63,98 @@
                 @if($editing)
                     @method('PUT')
                 @endif
-                @if($section === 'kendaraan')
+                @if($isFuelBatch)
+                    <input type="hidden" name="category" value="bbm">
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <label for="fuel-month" class="label">Bulan transaksi <span class="text-rose-500">*</span></label>
+                            <select id="fuel-month" name="month" required class="select">
+                                @foreach(range(1, 12) as $monthNumber)
+                                    <option value="{{ $monthNumber }}" @selected($selectedFuelMonth === $monthNumber)>
+                                        {{ \Illuminate\Support\Carbon::createFromDate(2000, $monthNumber, 1)->locale('id')->translatedFormat('F') }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            @error('month')<p class="field-error">{{ $message }}</p>@enderror
+                        </div>
+                        <div>
+                            <label for="fuel-year" class="label">Tahun transaksi <span class="text-rose-500">*</span></label>
+                            <select id="fuel-year" name="year" required class="select">
+                                @foreach(range((int) now()->year + 1, (int) now()->year - 4) as $yearOption)
+                                    <option value="{{ $yearOption }}" @selected($selectedFuelYear === $yearOption)>{{ $yearOption }}</option>
+                                @endforeach
+                            </select>
+                            @error('year')<p class="field-error">{{ $message }}</p>@enderror
+                        </div>
+                    </div>
+                    <p class="help-text">Pilih bulan dan tahun sekali. Setiap baris di bawah adalah transaksi pada tanggal berbeda di periode tersebut.</p>
+
+                    <div id="bbm-transaction-rows" class="space-y-4">
+                        @foreach($transactionRows as $index => $transaction)
+                            <fieldset data-bbm-row class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                                <div class="mb-4 flex items-center justify-between gap-3">
+                                    <legend class="text-sm font-bold text-slate-800">Transaksi <span data-row-number>{{ $loop->iteration }}</span></legend>
+                                    <button type="button" data-remove-bbm-row class="btn-secondary !min-h-8 !px-2.5 !text-xs" @disabled(count($transactionRows) === 1)>Hapus baris</button>
+                                </div>
+                                <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                                    <div>
+                                        <label for="bbm-day-{{ $index }}" class="label">Tanggal (hari) <span class="text-rose-500">*</span></label>
+                                        <input id="bbm-day-{{ $index }}" name="transactions[{{ $index }}][day]" type="number" min="1" max="31" required
+                                               value="{{ $transaction['day'] ?? '' }}" class="input @error("transactions.$index.day") !border-rose-400 @enderror">
+                                        @error("transactions.$index.day")<p class="field-error">{{ $message }}</p>@enderror
+                                    </div>
+                                    <div>
+                                        <label for="bbm-type-{{ $index }}" class="label">Jenis kendaraan <span class="text-rose-500">*</span></label>
+                                        <select id="bbm-type-{{ $index }}" name="transactions[{{ $index }}][vehicle_type]" required class="select @error("transactions.$index.vehicle_type") !border-rose-400 @enderror">
+                                            <option value="">Pilih jenis</option>
+                                            @foreach(['R2', 'R3', 'R4', 'R6'] as $type)
+                                                <option value="{{ $type }}" @selected(($transaction['vehicle_type'] ?? '') === $type)>{{ $type }}</option>
+                                            @endforeach
+                                        </select>
+                                        @error("transactions.$index.vehicle_type")<p class="field-error">{{ $message }}</p>@enderror
+                                    </div>
+                                    <div>
+                                        <label for="bbm-brand-{{ $index }}" class="label">Merk <span class="text-rose-500">*</span></label>
+                                        <input id="bbm-brand-{{ $index }}" name="transactions[{{ $index }}][vehicle_brand]" type="text" maxlength="100" required
+                                               value="{{ $transaction['vehicle_brand'] ?? '' }}" class="input @error("transactions.$index.vehicle_brand") !border-rose-400 @enderror">
+                                        @error("transactions.$index.vehicle_brand")<p class="field-error">{{ $message }}</p>@enderror
+                                    </div>
+                                    <div>
+                                        <label for="bbm-plate-{{ $index }}" class="label">Nomor plat <span class="text-rose-500">*</span></label>
+                                        <input id="bbm-plate-{{ $index }}" name="transactions[{{ $index }}][license_plate]" type="text" maxlength="20" required
+                                               value="{{ $transaction['license_plate'] ?? '' }}" placeholder="Contoh: B 1234 XYZ" class="input @error("transactions.$index.license_plate") !border-rose-400 @enderror">
+                                        @error("transactions.$index.license_plate")<p class="field-error">{{ $message }}</p>@enderror
+                                    </div>
+                                    <div>
+                                        <label for="bbm-liters-{{ $index }}" class="label">Liter <span class="text-rose-500">*</span></label>
+                                        <input id="bbm-liters-{{ $index }}" name="transactions[{{ $index }}][liters]" type="number" min="0.01" max="99999999.99" step="0.01" required
+                                               value="{{ $transaction['liters'] ?? '' }}" data-fuel-liters class="input @error("transactions.$index.liters") !border-rose-400 @enderror">
+                                        @error("transactions.$index.liters")<p class="field-error">{{ $message }}</p>@enderror
+                                    </div>
+                                    <div>
+                                        <label for="bbm-price-{{ $index }}" class="label">Harga per liter <span class="text-rose-500">*</span></label>
+                                        <input id="bbm-price-{{ $index }}" name="transactions[{{ $index }}][unit_price]" type="text" inputmode="decimal" data-money-input data-fuel-unit-price required
+                                               value="{{ $transaction['unit_price'] ?? '' }}" placeholder="Contoh: 15.000" class="input @error("transactions.$index.unit_price") !border-rose-400 @enderror">
+                                        @error("transactions.$index.unit_price")<p class="field-error">{{ $message }}</p>@enderror
+                                    </div>
+                                    <div>
+                                        <label class="label">Total biaya</label>
+                                        <p class="rounded-lg border border-emerald-100 bg-white px-3 py-2.5 text-sm font-bold text-emerald-700" data-fuel-total-preview aria-live="polite">Rp0</p>
+                                    </div>
+                                    <div class="sm:col-span-2 lg:col-span-4">
+                                        <label for="bbm-details-{{ $index }}" class="label">Catatan</label>
+                                        <textarea id="bbm-details-{{ $index }}" name="transactions[{{ $index }}][details]" rows="2" maxlength="2000"
+                                                  class="textarea @error("transactions.$index.details") !border-rose-400 @enderror">{{ $transaction['details'] ?? '' }}</textarea>
+                                        @error("transactions.$index.details")<p class="field-error">{{ $message }}</p>@enderror
+                                    </div>
+                                </div>
+                            </fieldset>
+                        @endforeach
+                    </div>
+                    @error('transactions')<p class="field-error">{{ $message }}</p>@enderror
+                    <button type="button" id="add-bbm-row" class="btn-secondary disabled:cursor-not-allowed disabled:opacity-50">+ Tambah Transaksi</button>
+                    <p class="help-text">Maksimal 50 transaksi dalam satu kali simpan.</p>
+                @elseif($section === 'kendaraan')
                     <input type="hidden" name="category" value="{{ $category }}">
                     <div class="grid gap-4 sm:grid-cols-3">
                         <div>
@@ -130,6 +228,7 @@
                     </div>
                 @endif
 
+                @if(!$isFuelBatch)
                 <div class="grid gap-4 sm:grid-cols-2">
                     @if(!($section === 'kendaraan' && $category === 'pemeliharaan'))
                         <div>
@@ -145,6 +244,7 @@
                             @endif
                             @error('activity_date')<p class="field-error">{{ $message }}</p>@enderror
                         </div>
+                        @endif
                     @endif
 
                     @if($section === 'kendaraan' && $category === 'bbm')
@@ -227,7 +327,7 @@
                                   class="textarea @error('details') !border-rose-400 @enderror">{{ old('details', $editing?->details) }}</textarea>
                         @error('details')<p class="field-error">{{ $message }}</p>@enderror
                     </div>
-                @elseif($category === 'bbm' || $category === 'pajak')
+                @elseif($category === 'pajak' || ($category === 'bbm' && $editing))
                     <div>
                         <label for="details" class="label">Catatan</label>
                         <textarea id="details" name="details" rows="2" maxlength="2000"
@@ -423,7 +523,7 @@
             />
         @endif
     </section>
-    @if($section === 'kendaraan' && $canManage)
+    @if($section === 'kendaraan' && $canManage && !$isFuelBatch)
         <script>
             const plateInput = document.getElementById('license_plate');
             const vehicleTypeSelect = document.getElementById('vehicle_type');
