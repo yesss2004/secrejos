@@ -86,9 +86,11 @@ return [
 
         'pgsql' => [
             'driver' => 'pgsql',
-            // Vercel + Neon menyediakan DATABASE_URL / DATABASE_URL_UNPOOLED,
-            // jadi koneksi PostgreSQL bisa langsung dipakai tanpa mapping manual.
-            'url' => env('DB_URL', env('DATABASE_URL_UNPOOLED', env('DATABASE_URL'))),
+            // Vercel + Neon menyediakan DATABASE_URL (pooled) / DATABASE_URL_UNPOOLED.
+            // Request web memakai URL pooled (koneksi cepat per request); migrasi memakai
+            // URL unpooled lewat docker-entrypoint.sh karena butuh advisory lock sesi.
+            // Isi DB_URL untuk menimpa pilihan ini.
+            'url' => env('DB_URL', env('DATABASE_URL', env('DATABASE_URL_UNPOOLED'))),
             'host' => env('DB_HOST', env('PGHOST_UNPOOLED', env('PGHOST', '127.0.0.1'))),
             'port' => env('DB_PORT', env('PGPORT', '5432')),
             'database' => env('DB_DATABASE', env('PGDATABASE', 'laravel')),
@@ -99,6 +101,8 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // Opsional: DB_PERSISTENT=true memakai ulang koneksi antar request pada container yang sama.
+            'options' => env('DB_PERSISTENT', false) ? [PDO::ATTR_PERSISTENT => true] : [],
         ],
 
         'sqlsrv' => [
