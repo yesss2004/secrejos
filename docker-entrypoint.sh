@@ -6,7 +6,13 @@ set -e
 # batas startup Vercel (±28 detik) habis. Perintah app:migrate-and-seed
 # memakai advisory lock database, sehingga aman jika beberapa container
 # start bersamaan.
-php artisan app:migrate-and-seed &
+# Migrasi memakai koneksi unpooled (advisory lock butuh koneksi sesi); request web
+# memakai URL pooled (lihat config/database.php).
+if [ -n "$DATABASE_URL_UNPOOLED" ] && [ -z "$DB_URL" ]; then
+    DB_URL="$DATABASE_URL_UNPOOLED" php artisan app:migrate-and-seed &
+else
+    php artisan app:migrate-and-seed &
+fi
 
 migrate_pid=$!
 

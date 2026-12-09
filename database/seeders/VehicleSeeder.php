@@ -39,15 +39,17 @@ class VehicleSeeder extends Seeder
             ['R6', 'AB 8406 UA', 'TRUK'],
         ];
 
-        foreach ($vehicles as [$type, $plate, $brand]) {
-            Vehicle::updateOrCreate(
-                ['license_plate' => $plate],
-                [
-                    'user_id' => $admin->id,
-                    'vehicle_type' => $type,
-                    'vehicle_brand' => $brand,
-                ]
-            );
-        }
+        // Satu query upsert (bukan 2 query per kendaraan) agar start container cepat
+        // pada database remote. Hasilnya sama dengan updateOrCreate sebelumnya.
+        Vehicle::upsert(
+            array_map(fn (array $vehicle) => [
+                'license_plate' => $vehicle[1],
+                'user_id' => $admin->id,
+                'vehicle_type' => $vehicle[0],
+                'vehicle_brand' => $vehicle[2],
+            ], $vehicles),
+            ['license_plate'],
+            ['user_id', 'vehicle_type', 'vehicle_brand']
+        );
     }
 }
