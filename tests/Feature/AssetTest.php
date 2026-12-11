@@ -136,6 +136,27 @@ class AssetTest extends TestCase
         $this->assertStringNotContainsString('HONDA', $r4Brands[1]);
     }
 
+    public function test_bbm_batch_form_keeps_history_inside_main_and_omits_single_transaction_fields(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+
+        $response = $this->actingAs($operator)
+            ->get('/aset/kendaraan?tab=bbm')
+            ->assertOk()
+            ->assertSee('name="transactions[0][liters]"', false)
+            ->assertSee('name="transactions[0][unit_price]"', false)
+            ->assertDontSee('name="liters"', false)
+            ->assertDontSee('name="unit_price"', false)
+            ->assertSee('Riwayat Kendaraan · BBM', false);
+
+        $mainEnd = strpos($response->getContent(), '</main>');
+        $historyPosition = strpos($response->getContent(), 'Riwayat Kendaraan · BBM');
+
+        $this->assertNotFalse($mainEnd);
+        $this->assertNotFalse($historyPosition);
+        $this->assertLessThan($mainEnd, $historyPosition);
+    }
+
     public function test_operator_can_manage_vehicle_master_data(): void
     {
         $operator = User::factory()->create(['role' => 'operator']);
@@ -412,7 +433,7 @@ class AssetTest extends TestCase
                 'section' => 'pemeliharaan-pompa-air',
                 'category' => 'pemeliharaan',
                 'activity_date' => '2026-12-04',
-                'item_name' => 'Ruang TRC',
+                'item_name' => 'Post 1',
                 'details' => 'Servis pompa',
                 'price' => 400000,
             ],
@@ -426,7 +447,7 @@ class AssetTest extends TestCase
             ['/aset/kendaraan/export?tab=pemeliharaan', '/aset/kendaraan/print?tab=pemeliharaan', 'B 1234 XYZ'],
             ['/aset/kendaraan/export?tab=pajak', '/aset/kendaraan/print?tab=pajak', 'B 5678 XYZ'],
             ['/aset/pemeliharaan-ac/export', '/aset/pemeliharaan-ac/print', 'Ruang Sekretariat'],
-            ['/aset/pemeliharaan-pompa-air/export', '/aset/pemeliharaan-pompa-air/print', 'Ruang TRC'],
+            ['/aset/pemeliharaan-pompa-air/export', '/aset/pemeliharaan-pompa-air/print', 'Post 1'],
         ] as [$exportUrl, $printUrl, $expected]) {
             $export = $this->actingAs($operator)
                 ->get($exportUrl)
@@ -619,7 +640,7 @@ class AssetTest extends TestCase
 
         foreach ([
             'pemeliharaan-ac' => 'Ruang Sekretariat',
-            'pemeliharaan-pompa-air' => 'Ruang TRC',
+            'pemeliharaan-pompa-air' => 'Post 1',
         ] as $section => $itemName) {
             $this->actingAs($operator)->post("/aset/{$section}", [
                 'item_name' => $itemName,
@@ -635,7 +656,7 @@ class AssetTest extends TestCase
         ]);
         $this->assertDatabaseHas('asset_records', [
             'section' => 'pemeliharaan-pompa-air',
-            'item_name' => 'Ruang TRC',
+            'item_name' => 'Post 1',
         ]);
     }
 
@@ -649,6 +670,13 @@ class AssetTest extends TestCase
             ->assertSee('<select id="item_name"', false)
             ->assertSee('Ruang Sekretariat')
             ->assertSee('Ruang Rapat Sisi Timur');
+
+        $this->actingAs($operator)
+            ->get('/aset/pemeliharaan-pompa-air')
+            ->assertOk()
+            ->assertSee('Gambiran')
+            ->assertSee('Tegal Turi')
+            ->assertSee('Post 1');
 
         $this->post('/aset/pemeliharaan-ac', [
             'item_name' => 'Lokasi Tidak Terdaftar',

@@ -18,7 +18,10 @@ class SubActivityPlanTest extends TestCase
         $this->actingAs($staff)
             ->get('/perencanaan/create')
             ->assertOk()
-            ->assertSee('Identitas Subkegiatan');
+            ->assertSee('Identitas Subkegiatan')
+            ->assertSee('1.05.01.2.06.0009')
+            ->assertSee('Pemeliharaan Pompa Air')
+            ->assertSee('5.1.02.01.001.00052');
 
         $this->post('/perencanaan', $this->validPlanData())->assertRedirect();
 
@@ -26,6 +29,9 @@ class SubActivityPlanTest extends TestCase
         $report = $plan->report;
         $this->assertNotNull($report);
         $this->assertSame($staff->id, $plan->user_id);
+        $this->assertSame('PROGRAM PENUNJANG URUSAN PEMERINTAHAN DAERAH KABUPATEN/KOTA', $plan->program_name);
+        $this->assertSame('ADMINISTRASI UMUM PERANGKAT DAERAH', $plan->activity_name);
+        $this->assertSame('Penyelenggaraan Rapat Koordinasi dan Konsultasi SKPD', $plan->sub_activity_name);
         $this->assertSame(1955000.0, $plan->total_before);
         $this->assertSame(1955000.0, $plan->total_after);
         $this->assertDatabaseHas('reports', [
@@ -49,7 +55,13 @@ class SubActivityPlanTest extends TestCase
         $this->get("/perencanaan/{$plan->id}/print")
             ->assertOk()
             ->assertSee('Rincian Anggaran Belanja Subkegiatan')
+            ->assertSee('Yogyakarta')
+            ->assertSee('Disusun oleh,')
+            ->assertDontSee($plan->organization_unit.',')
             ->assertSee('1.955.000,00');
+        $this->get("/perencanaan/{$plan->id}/excel")
+            ->assertOk()
+            ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 
         $this->put("/perencanaan/{$plan->id}", $this->validPlanData('24000'))->assertRedirect();
         $this->assertDatabaseCount('reports', 1);
@@ -103,16 +115,46 @@ class SubActivityPlanTest extends TestCase
         $this->assertStringContainsString('Rp106.500.043,25', $plan->report->description);
     }
 
+    public function test_selected_sub_activity_must_belong_to_selected_activity(): void
+    {
+        $staff = User::factory()->create(['role' => 'staff']);
+        $data = $this->validPlanData();
+        $data['plan']['activity_code'] = '1.05.01.2.09';
+
+        $this->actingAs($staff)
+            ->from('/perencanaan/create')
+            ->post('/perencanaan', $data)
+            ->assertRedirect('/perencanaan/create')
+            ->assertSessionHasErrors('plan.sub_activity_code');
+
+        $this->assertDatabaseCount('sub_activity_plans', 0);
+    }
+
+    public function test_selected_budget_description_must_belong_to_selected_account(): void
+    {
+        $staff = User::factory()->create(['role' => 'staff']);
+        $data = $this->validPlanData();
+        $data['budget_lines'][0]['description'] = 'Pemeliharaan Pompa Air';
+
+        $this->actingAs($staff)
+            ->from('/perencanaan/create')
+            ->post('/perencanaan', $data)
+            ->assertRedirect('/perencanaan/create')
+            ->assertSessionHasErrors('budget_lines.0.description');
+
+        $this->assertDatabaseCount('sub_activity_plans', 0);
+    }
+
     private function validPlanData(string $unitPrice = '23000'): array
     {
         return [
             'plan' => [
                 'year' => '2026',
-                'organization_unit' => 'Badan Penanggulangan Bencana Daerah',
-                'program_name' => 'Program Penunjang Urusan Pemerintahan Daerah',
-                'activity_name' => 'Administrasi Kepegawaian Perangkat Daerah',
-                'sub_activity_code' => '1.05.01.2.05.0005',
-                'sub_activity_name' => 'Monitoring, Evaluasi, dan Penilaian Kinerja Pegawai',
+                'organization_unit' => '1.05.0.00.0.00.03.0000 - Badan Penanggulangan Bencana Daerah',
+                'sub_organization_unit' => '1.05.0.00.0.00.03.0000 - Badan Penanggulangan Bencana Daerah',
+                'program_code' => '1.05.01',
+                'activity_code' => '1.05.01.2.06',
+                'sub_activity_code' => '1.05.01.2.06.0009',
                 'funding_source' => 'Pendapatan Asli Daerah',
                 'location' => 'Semua Kota/Kabupaten',
                 'implementation_time' => 'Januari s.d. Desember',
@@ -128,7 +170,7 @@ class SubActivityPlanTest extends TestCase
             ]],
             'budget_lines' => [[
                 'account_code' => '5.1.02.01.001.00052',
-                'description' => 'Jamuan Makan Rapat',
+                'description' => 'Jamuan Makan Rapat Koordinasi Organisasi',
                 'coefficient_before' => '85',
                 'unit_before' => 'Orang/Hari',
                 'unit_price_before' => $unitPrice,

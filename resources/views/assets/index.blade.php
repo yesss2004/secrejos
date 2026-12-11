@@ -47,7 +47,7 @@
                 $selectedPlateOptions = $selectedPlateOptions->where('vehicle_brand', $selectedVehicleBrand);
             }
         @endphp
-        <section class="card mb-5 p-4 sm:p-6">
+        <section class="card mx-auto mb-5 w-full max-w-6xl p-4 sm:p-6">
             <div class="mb-4">
                 <h2 class="text-base font-extrabold text-slate-900">
                     {{ $editing ? 'Edit Data' : 'Tambah Data' }} {{ $sectionLabel }}
@@ -263,7 +263,6 @@
                             @error('activity_date')<p class="field-error">{{ $message }}</p>@enderror
                         </div>
                         @endif
-                    @endif
 
                     @if($section === 'kendaraan' && $category === 'bbm')
                         <div>
@@ -336,6 +335,7 @@
                         </div>
                     @endif
                 </div>
+                @endif
 
                 @if($section !== 'kendaraan')
                     <div>
@@ -369,13 +369,13 @@
         </section>
     @endif
 
-    <section class="card min-w-0 overflow-hidden">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-4 sm:px-5">
+    <section class="card mx-auto w-full max-w-6xl min-w-0 overflow-hidden">
+        <div class="flex flex-col gap-3 border-b border-slate-100 px-6 py-5 sm:flex-row sm:items-start sm:justify-between sm:gap-5">
             <div class="min-w-0 flex-1">
-                <h2 class="font-extrabold text-slate-900">Riwayat {{ $sectionLabel }}@if($section === 'kendaraan') · {{ $categoryLabel }}@endif</h2>
-                <p class="mt-0.5 text-xs text-slate-500">{{ $records->total() }} data tercatat</p>
+                <h2 class="text-xl font-extrabold text-slate-900">Riwayat {{ $sectionLabel }}@if($section === 'kendaraan') · {{ $categoryLabel }}@endif</h2>
+                <p class="mt-0.5 text-sm text-slate-500">{{ $records->total() }} data tercatat</p>
                 @if($totals)
-                    <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
+                    <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
                         @foreach($totals as $total)
                             <p>
                                 {{ $total['label'] }}:
@@ -391,11 +391,11 @@
                     </div>
                 @endif
                 @if($section === 'kendaraan' && $category === 'bbm')
-                    <form method="GET" action="{{ route('assets.index', ['section' => $section]) }}" class="mt-3 flex w-full flex-wrap items-end gap-2">
+                    <form method="GET" action="{{ route('assets.index', ['section' => $section]) }}" class="mt-3 flex max-w-full flex-wrap items-end gap-2">
                         <input type="hidden" name="tab" value="bbm">
-                        <div>
+                        <div class="w-36 shrink-0">
                             <label for="month-filter" class="label">Bulan</label>
-                            <select id="month-filter" name="month" class="select !min-h-9 !py-1.5 !text-xs">
+                            <select id="month-filter" name="month" class="select !min-h-11 !py-2 !text-sm">
                                 <option value="">Semua bulan</option>
                                 @foreach(range(1, 12) as $monthNumber)
                                     <option value="{{ $monthNumber }}" @selected($selectedMonth === $monthNumber)>
@@ -404,32 +404,32 @@
                                 @endforeach
                             </select>
                         </div>
-                        <div>
+                        <div class="w-32 shrink-0">
                             <label for="year-filter" class="label">Tahun</label>
-                            <select id="year-filter" name="year" class="select !min-h-9 !py-1.5 !text-xs">
+                            <select id="year-filter" name="year" class="select !min-h-11 !py-2 !text-sm">
                                 <option value="">Semua tahun</option>
                                 @foreach($fuelYears as $fuelYear)
                                     <option value="{{ $fuelYear }}" @selected($selectedYear === $fuelYear)>{{ $fuelYear }}</option>
                                 @endforeach
                             </select>
                         </div>
-                        <button type="submit" class="btn-secondary !min-h-9 !px-3 !text-xs">Tampilkan</button>
+                        <button type="submit" class="btn-secondary whitespace-nowrap !min-h-11 !px-4 !text-sm">Tampilkan</button>
                         @if($selectedMonth !== null || $selectedYear !== null)
-                            <a href="{{ route('assets.index', ['section' => $section, 'tab' => $category]) }}" class="btn-secondary !min-h-9 !px-3 !text-xs">Hapus filter</a>
+                            <a href="{{ route('assets.index', ['section' => $section, 'tab' => $category]) }}" class="btn-secondary whitespace-nowrap !min-h-11 !px-4 !text-sm">Hapus filter</a>
                         @endif
                     </form>
                 @endif
             </div>
             <div class="flex shrink-0 flex-wrap gap-2">
-                <a href="{{ route('assets.export', ['section' => $section, 'tab' => $category, 'month' => $selectedMonth, 'year' => $selectedYear]) }}" class="btn-secondary !min-h-9 !px-3 !text-xs">Excel</a>
-                <a href="{{ route('assets.pdf', ['section' => $section, 'tab' => $category, 'month' => $selectedMonth, 'year' => $selectedYear]) }}" class="btn-secondary !min-h-9 !px-3 !text-xs">Unduh PDF</a>
+                <a href="{{ route('assets.export', ['section' => $section, 'tab' => $category, 'month' => $selectedMonth, 'year' => $selectedYear]) }}" class="btn-secondary !min-h-11 !px-4 !text-sm">Excel</a>
+                <a href="{{ route('assets.pdf', ['section' => $section, 'tab' => $category, 'month' => $selectedMonth, 'year' => $selectedYear]) }}" class="btn-secondary !min-h-11 !px-4 !text-sm">Unduh PDF</a>
             </div>
         </div>
 
         @if($records->isNotEmpty())
             <div class="asset-table-scroll max-w-full" tabindex="0" role="region" aria-label="Tabel riwayat aset">
                 <p class="px-4 py-2 text-[10px] font-medium text-slate-400 xl:hidden">Geser tabel ke kiri atau kanan jika ada kolom yang belum terlihat.</p>
-                <table class="asset-records-table w-full table-fixed text-left text-sm">
+                <table class="asset-records-table w-full table-fixed text-left text-xs">
                     <colgroup>
                         @if($section === 'kendaraan')
                             @if($category === 'pemeliharaan')
@@ -564,6 +564,7 @@
                 icon="briefcase"
                 title="Belum ada data aset"
                 description="Data yang dicatat pada kategori ini akan muncul di sini."
+                class="asset-history-empty"
             />
         @endif
     </section>

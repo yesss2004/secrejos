@@ -290,6 +290,26 @@
         @apply flex flex-col items-center justify-center px-6 py-16 text-center;
     }
 
+    .asset-history-empty {
+        @apply py-16;
+    }
+
+    .asset-history-empty .empty-state-icon {
+        @apply mb-4 h-16 w-16;
+    }
+
+    .asset-history-empty .empty-state-icon svg {
+        @apply h-7 w-7;
+    }
+
+    .asset-history-empty .empty-state-title {
+        @apply text-lg;
+    }
+
+    .asset-history-empty .empty-state-description {
+        @apply mt-1 max-w-md text-sm;
+    }
+
     .timeline-item {
         @apply relative border-l border-slate-200 pb-6 pl-6 last:border-transparent last:pb-0;
     }

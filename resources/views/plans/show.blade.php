@@ -4,6 +4,7 @@
 
 @section('content')
     <x-page-header eyebrow="Perencanaan &amp; Anggaran" title="{{ $plan->sub_activity_name }}" subtitle="{{ $plan->sub_activity_code }} &middot; Tahun Anggaran {{ $plan->year }}">
+        <a href="{{ route('plans.excel', $plan) }}" class="btn-secondary"><x-icon name="download" class="h-4 w-4" /> Unduh Excel</a>
         <a href="{{ route('plans.print', $plan) }}" class="btn-secondary"><x-icon name="printer" class="h-4 w-4" /> Cetak / Simpan PDF</a>
         @if($plan->canBeEditedBy(auth()->user()))
             <a href="{{ route('plans.edit', $plan) }}" class="btn-primary"><x-icon name="pencil" class="h-4 w-4" /> Edit</a>

@@ -56,6 +56,7 @@
                                 <td class="text-right text-[12px] font-bold tabular-nums text-slate-700">Rp{{ number_format($plan->total_after, 2, ',', '.') }}</td>
                                 <td>
                                     <div class="flex items-center justify-end gap-1">
+                                        <a href="{{ route('plans.excel', $plan) }}" class="rounded-lg p-2 text-slate-400 transition hover:bg-emerald-50 hover:text-emerald-700" title="Unduh Excel"><x-icon name="download" class="h-4 w-4" /></a>
                                         <a href="{{ route('plans.print', $plan) }}" class="rounded-lg p-2 text-slate-400 transition hover:bg-sky-50 hover:text-sky-700" title="Cetak / Simpan PDF"><x-icon name="printer" class="h-4 w-4" /></a>
                                         <a href="{{ route('plans.show', $plan) }}" class="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-emerald-600" title="Lihat detail"><x-icon name="eye" class="h-4 w-4" /></a>
                                         @if($plan->canBeEditedBy(auth()->user()))

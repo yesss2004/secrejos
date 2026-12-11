@@ -67,6 +67,7 @@ Route::middleware('auth')->group(function () {
     Route::delete('/reports/{report}', [ReportController::class, 'destroy'])->middleware('role:admin,operator')->name('reports.destroy');
 
     Route::get('/perencanaan', [SubActivityPlanController::class, 'index'])->name('plans.index');
+    Route::get('/perencanaan/{plan}/excel', [SubActivityPlanController::class, 'excel'])->name('plans.excel');
     Route::get('/perencanaan/{plan}/print', [SubActivityPlanController::class, 'print'])->name('plans.print');
     Route::middleware('role:admin,operator')->group(function () {
         Route::get('/perencanaan/create', [SubActivityPlanController::class, 'create'])->name('plans.create');

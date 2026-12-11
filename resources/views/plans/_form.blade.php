@@ -14,6 +14,13 @@
         'unit_price_before' => 0, 'tax_before' => 0, 'coefficient_after' => 0, 'unit_after' => '',
         'unit_price_after' => 0, 'tax_after' => 0,
     ]]);
+    $organizationOptions = collect($catalog['organizations'])
+        ->map(fn (string $name, string $code) => $code.' - '.$name);
+    $selectedOrganization = old('plan.organization_unit', $data['organization_unit'] ?? $organizationOptions->first());
+    $selectedSubOrganization = old('plan.sub_organization_unit', $data['sub_organization_unit'] ?? $organizationOptions->first());
+    $selectedProgramCode = old('plan.program_code', $data['program_code'] ?? $catalog['program']['code']);
+    $selectedActivityCode = old('plan.activity_code', $data['activity_code'] ?? '');
+    $selectedSubActivityCode = old('plan.sub_activity_code', $data['sub_activity_code'] ?? '');
     if (count($indicatorRows) === 0) $indicatorRows = [[]];
     if (count($budgetRows) === 0) $budgetRows = [[]];
 @endphp
@@ -39,33 +46,101 @@
     <section class="card p-5 sm:p-6">
         <div class="mb-5">
             <h2 class="text-[15px] font-extrabold text-ink-900">Identitas Subkegiatan</h2>
-            <p class="mt-1 text-[11px] text-slate-500">Masukkan informasi kegiatan dan sumber pendanaannya.</p>
+            <p class="mt-1 text-[11px] text-slate-500">Pilih data organisasi dan subkegiatan dari daftar, lalu lengkapi informasi pendukung.</p>
         </div>
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div>
+                <label for="plan_year" class="label">Tahun Anggaran <span class="text-rose-500">*</span></label>
+                <input id="plan_year" name="plan[year]" type="number" min="2000" max="{{ now()->year + 5 }}"
+                       value="{{ old('plan.year', $data['year'] ?? now()->year) }}" required maxlength="4"
+                       class="input @error('plan.year') !border-rose-400 @enderror">
+                @error('plan.year')<p class="field-error">{{ $message }}</p>@enderror
+            </div>
+            <div>
+                <label for="plan_organization_unit" class="label">Organisasi / Unit <span class="text-rose-500">*</span></label>
+                <select id="plan_organization_unit" name="plan[organization_unit]" required class="select @error('plan.organization_unit') !border-rose-400 @enderror">
+                    @if($selectedOrganization && !$organizationOptions->contains($selectedOrganization))
+                        <option value="{{ $selectedOrganization }}" selected>{{ $selectedOrganization }} (data sebelumnya)</option>
+                    @endif
+                    @foreach($organizationOptions as $organization)
+                        <option value="{{ $organization }}" @selected($selectedOrganization === $organization)>{{ $organization }}</option>
+                    @endforeach
+                </select>
+                @error('plan.organization_unit')<p class="field-error">{{ $message }}</p>@enderror
+            </div>
+            <div>
+                <label for="plan_sub_organization_unit" class="label">Sub Unit Organisasi</label>
+                <select id="plan_sub_organization_unit" name="plan[sub_organization_unit]" class="select @error('plan.sub_organization_unit') !border-rose-400 @enderror">
+                    <option value="">Pilih sub unit (opsional)</option>
+                    @if($selectedSubOrganization && !$organizationOptions->contains($selectedSubOrganization))
+                        <option value="{{ $selectedSubOrganization }}" selected>{{ $selectedSubOrganization }} (data sebelumnya)</option>
+                    @endif
+                    @foreach($organizationOptions as $organization)
+                        <option value="{{ $organization }}" @selected($selectedSubOrganization === $organization)>{{ $organization }}</option>
+                    @endforeach
+                </select>
+                @error('plan.sub_organization_unit')<p class="field-error">{{ $message }}</p>@enderror
+            </div>
+            <div>
+                <label for="plan_program_code" class="label">Program <span class="text-rose-500">*</span></label>
+                <select id="plan_program_code" name="plan[program_code]" required class="select @error('plan.program_code') !border-rose-400 @enderror">
+                    @if($selectedProgramCode !== $catalog['program']['code'])
+                        <option value="{{ $selectedProgramCode }}" selected>{{ $data['program_name'] ?? $plan?->program_name }} (data sebelumnya)</option>
+                    @endif
+                    <option value="{{ $catalog['program']['code'] }}" @selected($selectedProgramCode === $catalog['program']['code'])>
+                        {{ $catalog['program']['code'] }} - {{ $catalog['program']['name'] }}
+                    </option>
+                </select>
+                @error('plan.program_code')<p class="field-error">{{ $message }}</p>@enderror
+            </div>
+            <div>
+                <label for="plan_activity_code" class="label">Kegiatan <span class="text-rose-500">*</span></label>
+                <select id="plan_activity_code" name="plan[activity_code]" required class="select @error('plan.activity_code') !border-rose-400 @enderror">
+                    <option value="">Pilih kegiatan</option>
+                    @if($selectedActivityCode && !isset($catalog['activities'][$selectedActivityCode]))
+                        <option value="{{ $selectedActivityCode }}" selected>{{ $data['activity_name'] ?? $plan?->activity_name }} (data sebelumnya)</option>
+                    @endif
+                    @foreach($catalog['activities'] as $code => $activity)
+                        <option value="{{ $code }}" @selected($selectedActivityCode === $code)>{{ $code }} - {{ $activity['name'] }}</option>
+                    @endforeach
+                </select>
+                @error('plan.activity_code')<p class="field-error">{{ $message }}</p>@enderror
+            </div>
+            <div>
+                <label for="plan_sub_activity_code" class="label">Subkegiatan <span class="text-rose-500">*</span></label>
+                <select id="plan_sub_activity_code" name="plan[sub_activity_code]" required class="select @error('plan.sub_activity_code') !border-rose-400 @enderror">
+                    <option value="">Pilih subkegiatan</option>
+                    @if($selectedSubActivityCode)
+                        @php
+                            $knownSubActivity = collect($catalog['activities'])->contains(fn ($activity) => array_key_exists($selectedSubActivityCode, $activity['sub_activities']));
+                        @endphp
+                        @if(!$knownSubActivity)
+                            <option value="{{ $selectedSubActivityCode }}" data-activity-code="{{ $selectedActivityCode }}" selected>{{ $data['sub_activity_name'] ?? $plan?->sub_activity_name }} (data sebelumnya)</option>
+                        @endif
+                    @endif
+                    @foreach($catalog['activities'] as $activityCode => $activity)
+                        @foreach($activity['sub_activities'] as $code => $name)
+                            <option value="{{ $code }}" data-activity-code="{{ $activityCode }}" @selected($selectedSubActivityCode === $code)>
+                                {{ $code }} - {{ $name }}
+                            </option>
+                        @endforeach
+                    @endforeach
+                </select>
+                @error('plan.sub_activity_code')<p class="field-error">{{ $message }}</p>@enderror
+            </div>
             @foreach([
-                ['year', 'Tahun Anggaran', 'number', true],
-                ['organization_unit', 'Unit Organisasi', 'text', true],
-                ['sub_organization_unit', 'Sub Unit Organisasi', 'text', false],
-                ['program_code', 'Kode Program', 'text', false],
-                ['program_name', 'Program', 'text', true],
-                ['activity_code', 'Kode Kegiatan', 'text', false],
-                ['activity_name', 'Kegiatan', 'text', true],
-                ['sub_activity_code', 'Kode Subkegiatan', 'text', true],
-                ['sub_activity_name', 'Subkegiatan', 'text', true],
-                ['spm', 'SPM', 'text', false],
-                ['service_type', 'Jenis Layanan', 'text', false],
-                ['funding_source', 'Sumber Pendanaan', 'text', false],
-                ['location', 'Lokasi', 'text', false],
-                ['implementation_time', 'Waktu Pelaksanaan', 'text', false],
-                ['target_group', 'Kelompok Sasaran', 'text', false],
-                ['output', 'Keluaran Subkegiatan', 'text', false],
-            ] as [$field, $label, $type, $required])
+                ['spm', 'SPM'],
+                ['service_type', 'Jenis Layanan'],
+                ['funding_source', 'Sumber Pendanaan'],
+                ['location', 'Lokasi'],
+                ['implementation_time', 'Waktu Pelaksanaan'],
+                ['target_group', 'Kelompok Sasaran'],
+                ['output', 'Keluaran Subkegiatan'],
+            ] as [$field, $label])
                 <div>
-                    <label for="plan_{{ $field }}" class="label">{{ $label }} @if($required)<span class="text-rose-500">*</span>@endif</label>
-                    <input id="plan_{{ $field }}" name="plan[{{ $field }}]" type="{{ $type }}"
-                           value="{{ old('plan.'.$field, $data[$field] ?? ($field === 'year' ? now()->year : '')) }}"
-                           @if($type === 'number') min="2000" max="{{ now()->year + 5 }}" @endif
-                           @if($required) required @endif maxlength="{{ $field === 'year' ? 4 : 200 }}"
+                    <label for="plan_{{ $field }}" class="label">{{ $label }}</label>
+                    <input id="plan_{{ $field }}" name="plan[{{ $field }}]" type="text"
+                           value="{{ old('plan.'.$field, $data[$field] ?? '') }}" maxlength="200"
                            class="input @error('plan.'.$field) !border-rose-400 @enderror">
                     @error('plan.'.$field)<p class="field-error">{{ $message }}</p>@enderror
                 </div>
@@ -126,6 +201,11 @@
         <div id="budget-rows" class="space-y-4 p-5 sm:p-6">
             @foreach($budgetRows as $index => $row)
                 <div class="rounded-xl border border-slate-200 p-4" data-row>
+                    @php
+                        $selectedAccount = $row['account_code'] ?? '';
+                        $selectedDescription = $row['description'] ?? '';
+                        $accountOptions = $catalog['accounts'][$selectedAccount] ?? null;
+                    @endphp
                     <div class="mb-3 flex items-center justify-between">
                         <p class="text-xs font-bold text-slate-700">Rincian <span data-row-number>{{ $loop->iteration }}</span></p>
                         <button type="button" class="btn-ghost btn-sm text-rose-600" data-remove-row aria-label="Hapus rincian anggaran">Hapus</button>
@@ -133,11 +213,27 @@
                     <div class="grid gap-3 sm:grid-cols-2">
                         <div>
                             <label class="label" for="budget_{{ $index }}_account_code">Kode Rekening</label>
-                            <input id="budget_{{ $index }}_account_code" name="budget_lines[{{ $index }}][account_code]" value="{{ old("budget_lines.$index.account_code", $row['account_code'] ?? '') }}" maxlength="60" class="input">
+                            <select id="budget_{{ $index }}_account_code" name="budget_lines[{{ $index }}][account_code]" data-account-select class="select">
+                                <option value="">Pilih rekening</option>
+                                @if($selectedAccount && !$accountOptions)
+                                    <option value="{{ $selectedAccount }}" selected>{{ $selectedAccount }} (data sebelumnya)</option>
+                                @endif
+                                @foreach($catalog['accounts'] as $code => $accountOption)
+                                    <option value="{{ $code }}" @selected($selectedAccount === $code)>{{ $code }} - {{ $accountOption['name'] }}</option>
+                                @endforeach
+                            </select>
                         </div>
                         <div>
                             <label class="label" for="budget_{{ $index }}_description">Uraian <span class="text-rose-500">*</span></label>
-                            <input id="budget_{{ $index }}_description" name="budget_lines[{{ $index }}][description]" value="{{ old("budget_lines.$index.description", $row['description'] ?? '') }}" required maxlength="2000" class="input">
+                            <select id="budget_{{ $index }}_description" name="budget_lines[{{ $index }}][description]" data-budget-description required class="select">
+                                <option value="">Pilih uraian belanja</option>
+                                @if($selectedDescription && (!$accountOptions || !in_array($selectedDescription, $accountOptions['items'], true)))
+                                    <option value="{{ $selectedDescription }}" selected>{{ $selectedDescription }} (data sebelumnya)</option>
+                                @endif
+                                @foreach($accountOptions['items'] ?? [] as $description)
+                                    <option value="{{ $description }}" @selected($selectedDescription === $description)>{{ $description }}</option>
+                                @endforeach
+                            </select>
                         </div>
                     </div>
                     <div class="mt-4 grid gap-4 xl:grid-cols-2">
@@ -211,8 +307,21 @@
             <button type="button" class="btn-ghost btn-sm text-rose-600" data-remove-row>Hapus</button>
         </div>
         <div class="grid gap-3 sm:grid-cols-2">
-            <div><label class="label">Kode Rekening</label><input name="budget_lines[__INDEX__][account_code]" maxlength="60" class="input"></div>
-            <div><label class="label">Uraian <span class="text-rose-500">*</span></label><input name="budget_lines[__INDEX__][description]" required maxlength="2000" class="input"></div>
+            <div>
+                <label class="label">Kode Rekening</label>
+                <select name="budget_lines[__INDEX__][account_code]" data-account-select class="select">
+                    <option value="">Pilih rekening</option>
+                    @foreach($catalog['accounts'] as $code => $accountOption)
+                        <option value="{{ $code }}">{{ $code }} - {{ $accountOption['name'] }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label class="label">Uraian <span class="text-rose-500">*</span></label>
+                <select name="budget_lines[__INDEX__][description]" data-budget-description required class="select">
+                    <option value="">Pilih uraian belanja</option>
+                </select>
+            </div>
         </div>
         <div class="mt-4 grid gap-4 xl:grid-cols-2">
             @foreach(['before' => 'Sebelum', 'after' => 'Sesudah'] as $side => $sideLabel)
@@ -242,11 +351,38 @@
 @push('scripts')
     <script>
         document.addEventListener('DOMContentLoaded', () => {
+            const accountDescriptions = @json(collect($catalog['accounts'])->map(fn ($account) => $account['items'])->all());
             const money = (value) => new Intl.NumberFormat('id-ID', {
                 style: 'currency', currency: 'IDR', maximumFractionDigits: 2,
             }).format(value || 0);
             const budgetRows = document.getElementById('budget-rows');
             const indicatorRows = document.getElementById('indicator-rows');
+            const activitySelect = document.getElementById('plan_activity_code');
+            const subActivitySelect = document.getElementById('plan_sub_activity_code');
+
+            const refreshSubActivities = () => {
+                [...subActivitySelect.options].forEach((option) => {
+                    if (!option.value || !option.dataset.activityCode) return;
+                    option.hidden = Boolean(activitySelect.value && option.dataset.activityCode !== activitySelect.value);
+                });
+                const selected = subActivitySelect.selectedOptions[0];
+                if (selected?.dataset.activityCode && activitySelect.value && selected.dataset.activityCode !== activitySelect.value) {
+                    subActivitySelect.value = '';
+                }
+            };
+
+            const refreshBudgetDescriptions = (row, reset = false) => {
+                const accountSelect = row.querySelector('[data-account-select]');
+                const descriptionSelect = row.querySelector('[data-budget-description]');
+                const currentDescription = descriptionSelect.value;
+                const descriptions = accountDescriptions[accountSelect.value] || [];
+                descriptionSelect.replaceChildren(new Option('Pilih uraian belanja', ''));
+                descriptions.forEach((description) => descriptionSelect.add(new Option(description, description)));
+                if (!reset && currentDescription && !descriptions.includes(currentDescription)) {
+                    descriptionSelect.add(new Option(`${currentDescription} (data sebelumnya)`, currentDescription));
+                }
+                if (!reset && currentDescription) descriptionSelect.value = currentDescription;
+            };
 
             const refreshTotals = () => {
                 let beforeTotal = 0;
@@ -294,9 +430,19 @@
                     })) + 1;
                     const html = template.innerHTML.split('__INDEX__').join(String(nextIndex));
                     container.insertAdjacentHTML('beforeend', html);
+                    if (type === 'budget') refreshBudgetDescriptions(container.lastElementChild);
                     window.initializeMoneyInputs(container.lastElementChild);
                     refreshRowControls();
                 });
+            });
+
+            activitySelect.addEventListener('change', refreshSubActivities);
+            refreshSubActivities();
+            budgetRows.querySelectorAll('[data-row]').forEach((row) => refreshBudgetDescriptions(row));
+            document.addEventListener('change', (event) => {
+                if (event.target.matches('[data-account-select]')) {
+                    refreshBudgetDescriptions(event.target.closest('[data-row]'), true);
+                }
             });
 
             document.addEventListener('click', (event) => {

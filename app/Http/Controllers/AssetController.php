@@ -62,6 +62,12 @@ class AssetController extends Controller
         'Ruang Rapat Sisi Timur',
     ];
 
+    private const PUMP_LOCATIONS = [
+        'Gambiran',
+        'Tegal Turi',
+        'Pos 1',
+    ];
+
     public function index(Request $request, string $section): View|RedirectResponse
     {
         $definition = $this->sectionDefinition($section);
@@ -143,7 +149,7 @@ class AssetController extends Controller
             'selectedYear' => $year,
             'fuelYears' => $fuelYears,
             'editing' => $editing,
-            'locations' => self::LOCATIONS,
+            'locations' => $section === 'pemeliharaan-pompa-air' ? self::PUMP_LOCATIONS : self::LOCATIONS,
             'vehicleOptions' => $vehicleOptions,
             'canManage' => $request->user()->canManageData(),
         ]);
@@ -528,7 +534,9 @@ class AssetController extends Controller
                 ];
             }
         } else {
-            $locations = self::LOCATIONS;
+            $locations = $section === 'pemeliharaan-pompa-air'
+                ? self::PUMP_LOCATIONS
+                : self::LOCATIONS;
             if ($editing?->item_name && ! in_array($editing->item_name, $locations, true)) {
                 $locations[] = $editing->item_name;
             }
