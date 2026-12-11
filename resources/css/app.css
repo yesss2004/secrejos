@@ -43,6 +43,38 @@
 }
 
 @layer components {
+    .guest-login-shell {
+        display: flex;
+        min-height: 100vh;
+    }
+
+    .guest-photo-panel {
+        position: relative;
+        display: none;
+        width: 54%;
+        flex-direction: column;
+        overflow: hidden;
+        background-position: center;
+        background-size: cover;
+    }
+
+    .guest-form-panel {
+        display: flex;
+        width: 100%;
+        flex: 1;
+        flex-direction: column;
+    }
+
+    @media (min-width: 1024px) {
+        .guest-photo-panel {
+            display: flex;
+        }
+
+        .guest-form-panel {
+            width: 46%;
+        }
+    }
+
     .page-bg {
         background:
             radial-gradient(900px 320px at 100% -10%, rgba(52, 211, 153, 0.12), transparent 58%),

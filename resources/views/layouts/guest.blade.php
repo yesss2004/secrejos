@@ -15,8 +15,8 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-full bg-[#f4f6fa] antialiased">
-    <div class="flex min-h-screen">
-        <aside class="relative hidden w-[54%] flex-col overflow-hidden bg-cover bg-center lg:flex" style="background-image: linear-gradient(180deg, rgba(8,28,49,.08) 0%, rgba(8,28,49,.18) 45%, rgba(8,28,49,.72) 100%), url('{{ asset('bpbd1.jpeg') }}')">
+    <div class="guest-login-shell">
+        <aside class="guest-photo-panel" style="background-image: linear-gradient(180deg, rgba(8,28,49,.08) 0%, rgba(8,28,49,.18) 45%, rgba(8,28,49,.72) 100%), url('{{ asset('bpbd1.jpeg') }}')">
             <a href="{{ route('login') }}" class="relative z-10 m-10 flex items-center gap-3 xl:m-14">
                 <span class="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/30 bg-white/90 shadow-lg backdrop-blur-sm">
                     <x-brand-mark class="h-8 w-8" />
@@ -38,7 +38,7 @@
             </div>
         </aside>
 
-        <main class="flex w-full flex-1 flex-col lg:w-[46%]">
+        <main class="guest-form-panel">
             <div class="flex items-center justify-between px-4 py-5 sm:px-10 sm:py-6">
                 <a href="{{ route('login') }}" class="flex items-center gap-2.5 lg:hidden">
                     <x-brand-mark class="h-9 w-9" />
