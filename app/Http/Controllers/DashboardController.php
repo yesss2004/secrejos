@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ReportAttachment;
 use App\Models\Report;
+use App\Models\Issue;
 use App\Models\TargetSchedule;
 use Illuminate\View\View;
 
@@ -26,6 +27,34 @@ class DashboardController extends Controller
             ->orderBy('due_date')
             ->take(12)
             ->get();
+        $recentIssues = $user->canReview()
+            ? Issue::query()->latest()->take(5)->get()
+            : $user->issues()->latest()->take(5)->get();
+        $categoryProgress = collect([
+            'Perencanaan' => ['perencana', 'anggaran', 'subkegiatan', 'dpa'],
+            'Umum' => ['umum', 'administrasi', 'rapat', 'sekretariat'],
+            'Keuangan' => ['keuangan', 'pajak', 'anggaran', 'biaya', 'bayar'],
+            'SDM' => ['sdm', 'pegawai', 'kinerja', 'tenaga'],
+        ])->map(function (array $keywords, string $label) use ($targets) {
+            $matching = $targets->filter(function ($target) use ($keywords) {
+                $text = strtolower(($target->title ?? '').' '.($target->description ?? '').' '.($target->realization ?? ''));
+
+                foreach ($keywords as $keyword) {
+                    if (str_contains($text, $keyword)) {
+                        return true;
+                    }
+                }
+
+                return false;
+            });
+
+            return [
+                'label' => $label,
+                'progress' => $matching->isNotEmpty()
+                    ? (int) round((float) $matching->avg('progress'))
+                    : 0,
+            ];
+        })->values();
         $period = now()->locale('id')->translatedFormat('F Y');
 
         return view('dashboard', compact(
@@ -36,6 +65,8 @@ class DashboardController extends Controller
             'reportCount',
             'attachmentCount',
             'targets',
+            'recentIssues',
+            'categoryProgress',
             'period',
         ));
     }
