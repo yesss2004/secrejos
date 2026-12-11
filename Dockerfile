@@ -38,10 +38,12 @@ RUN mkdir -p \
         storage/framework/sessions \
         storage/framework/views \
         bootstrap/cache \
-    && rm -f bootstrap/cache/*.php \
+    && rm -rf bootstrap/cache/*.php \
     && ln -sfn ../storage/app/public public/storage \
     && APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
-        composer dump-autoload --no-dev --classmap-authoritative
+        composer dump-autoload --no-dev --classmap-authoritative --no-scripts \
+    && APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
+        php artisan package:discover --ansi
 
 FROM base AS runtime
 
