@@ -12,7 +12,12 @@ class AuthenticationTest extends TestCase
 
     public function test_login_page_can_be_rendered(): void
     {
-        $this->get('/login')->assertOk()->assertSee('Masuk')->assertDontSee('Akun admin');
+        $this->get('/login')
+            ->assertOk()
+            ->assertSee('Masuk')
+            ->assertSee('bpbd1.jpeg', false)
+            ->assertSee('logo-bpbd-kota.png', false)
+            ->assertDontSee('Akun admin');
     }
 
     public function test_login_assets_and_form_use_forwarded_https_scheme(): void

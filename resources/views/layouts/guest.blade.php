@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
+    <link rel="icon" type="image/png" href="{{ asset('logo-bpbd-kota.png') }}">
     <meta name="theme-color" content="#08111f">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Masuk') &middot; e-Secretariat</title>
@@ -16,67 +16,25 @@
 </head>
 <body class="min-h-full bg-[#f4f6fa] antialiased">
     <div class="flex min-h-screen">
-        <aside class="sidebar-shell sidebar-grid relative hidden w-[54%] flex-col overflow-hidden p-10 lg:flex xl:p-14">
-            <div class="absolute -left-24 -top-24 h-72 w-72 rounded-full bg-emerald-500/10 blur-3xl"></div>
-            <div class="absolute bottom-0 right-0 h-80 w-80 rounded-full bg-teal-400/10 blur-3xl"></div>
-
-            <a href="{{ route('login') }}" class="relative flex items-center gap-3">
-                <x-brand-mark class="h-12 w-12" />
+        <aside class="relative hidden w-[54%] flex-col overflow-hidden bg-cover bg-center lg:flex" style="background-image: linear-gradient(180deg, rgba(8,28,49,.08) 0%, rgba(8,28,49,.18) 45%, rgba(8,28,49,.72) 100%), url('{{ asset('bpbd1.jpeg') }}')">
+            <a href="{{ route('login') }}" class="relative z-10 m-10 flex items-center gap-3 xl:m-14">
+                <span class="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/30 bg-white/90 shadow-lg backdrop-blur-sm">
+                    <x-brand-mark class="h-8 w-8" />
+                </span>
                 <div>
-                    <p class="text-[21px] font-extrabold tracking-[-0.03em] text-white">e-Secretariat</p>
-                    <p class="text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-300/80">Digital Office Suite</p>
+                    <p class="text-[21px] font-extrabold tracking-[-0.03em] text-white drop-shadow">e-Secretariat</p>
+                    <p class="text-[9px] font-bold uppercase tracking-[0.22em] text-white/80">BPBD Kota Yogyakarta</p>
                 </div>
             </a>
 
-            <div class="relative my-auto max-w-xl py-12">
-                <span class="inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-300">
-                    <x-icon name="sparkles" class="h-3.5 w-3.5" />
-                    Sekretariat modern
-                </span>
-
-                <h1 class="mt-6 text-[42px] font-extrabold leading-[1.08] tracking-[-0.035em] text-white xl:text-[50px]">
-                    Satu ruang kerja untuk<br>
-                    <span class="bg-gradient-to-r from-emerald-300 to-teal-200 bg-clip-text text-transparent">seluruh urusan sekretariat.</span>
+            <div class="relative z-10 mt-auto p-10 text-white xl:p-14">
+                <p class="text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-200">Badan Penanggulangan Bencana Daerah</p>
+                <h1 class="mt-3 max-w-xl text-[38px] font-extrabold leading-[1.12] tracking-[-0.035em] xl:text-[46px]">
+                    Sistem Informasi Sekretariat
                 </h1>
-
-                <p class="mt-5 max-w-lg text-[15px] leading-relaxed text-slate-400">
-                    Kelola laporan, surat masuk dan keluar, arsip digital, hingga persetujuan pimpinan dalam satu platform yang rapi, aman, dan mudah ditelusuri.
+                <p class="mt-3 max-w-lg text-sm leading-relaxed text-white/85">
+                    Pengelolaan laporan, aset, surat, dan perencanaan dalam satu dashboard terpadu.
                 </p>
-
-                <div class="mt-8 grid max-w-lg grid-cols-1 gap-3 sm:grid-cols-3">
-                    <div class="rounded-2xl border border-white/[0.08] bg-white/[0.04] p-4 backdrop-blur-sm">
-                        <p class="text-[22px] font-extrabold text-white">12<span class="text-emerald-400">+</span></p>
-                        <p class="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Laporan terkelola</p>
-                    </div>
-                    <div class="rounded-2xl border border-white/[0.08] bg-white/[0.04] p-4 backdrop-blur-sm">
-                        <p class="text-[22px] font-extrabold text-white">12<span class="text-emerald-400">+</span></p>
-                        <p class="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Surat terarsip</p>
-                    </div>
-                    <div class="rounded-2xl border border-white/[0.08] bg-white/[0.04] p-4 backdrop-blur-sm">
-                        <p class="text-[22px] font-extrabold text-white">87<span class="text-emerald-400">%</span></p>
-                        <p class="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Arsip digital</p>
-                    </div>
-                </div>
-
-                <div class="mt-9 space-y-3">
-                    @foreach([
-                        ['icon' => 'document', 'text' => 'Laporan bulanan & tahunan dengan alur persetujuan'],
-                        ['icon' => 'mail', 'text' => 'Pencatatan surat masuk dan keluar yang tertata'],
-                        ['icon' => 'chart', 'text' => 'Statistik kinerja sekretariat secara real-time'],
-                    ] as $feature)
-                        <div class="flex items-center gap-3">
-                            <span class="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-400/15 bg-emerald-400/10 text-emerald-300">
-                                <x-icon :name="$feature['icon']" class="h-4 w-4" />
-                            </span>
-                            <p class="text-[13px] font-medium text-slate-300">{{ $feature['text'] }}</p>
-                        </div>
-                    @endforeach
-                </div>
-            </div>
-
-            <div class="relative flex items-center justify-between border-t border-white/[0.07] pt-5 text-[10px] text-slate-500">
-                <p>&copy; {{ now()->year }} e-Secretariat</p>
-                <p class="flex items-center gap-1.5"><x-icon name="shield" class="h-3.5 w-3.5 text-emerald-400" /> Akses terenkripsi &amp; terverifikasi</p>
             </div>
         </aside>
 

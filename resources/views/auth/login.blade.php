@@ -3,7 +3,7 @@
 @section('title', 'Masuk')
 
 @section('switch')
-    Akses pengguna sekretariat
+    Akses pengguna BPBD
 @endsection
 
 @section('content')
