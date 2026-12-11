@@ -32,7 +32,7 @@ class AssetTest extends TestCase
             ->assertSee('Jenis Kendaraan')
             ->assertSee('Excel')
             ->assertSee('Unduh PDF')
-            ->assertSee('Total Biaya 5 Tahunan')
+            ->assertSee('Total Biaya Servis')
             ->assertSee('id="vehicle-brands-R2"', false)
             ->assertSee('id="vehicle-plates"', false)
             ->assertSee('id="vehicle-plate-options"', false)
@@ -433,7 +433,7 @@ class AssetTest extends TestCase
                 'section' => 'pemeliharaan-pompa-air',
                 'category' => 'pemeliharaan',
                 'activity_date' => '2026-12-04',
-                'item_name' => 'Post 1',
+                'item_name' => 'Pos 1',
                 'details' => 'Servis pompa',
                 'price' => 400000,
             ],
@@ -447,7 +447,7 @@ class AssetTest extends TestCase
             ['/aset/kendaraan/export?tab=pemeliharaan', '/aset/kendaraan/print?tab=pemeliharaan', 'B 1234 XYZ'],
             ['/aset/kendaraan/export?tab=pajak', '/aset/kendaraan/print?tab=pajak', 'B 5678 XYZ'],
             ['/aset/pemeliharaan-ac/export', '/aset/pemeliharaan-ac/print', 'Ruang Sekretariat'],
-            ['/aset/pemeliharaan-pompa-air/export', '/aset/pemeliharaan-pompa-air/print', 'Post 1'],
+            ['/aset/pemeliharaan-pompa-air/export', '/aset/pemeliharaan-pompa-air/print', 'Pos 1'],
         ] as [$exportUrl, $printUrl, $expected]) {
             $export = $this->actingAs($operator)
                 ->get($exportUrl)
@@ -534,8 +534,8 @@ class AssetTest extends TestCase
             ->get('/aset/kendaraan?tab=pemeliharaan')
             ->assertOk()
             ->assertSee('Merk')
-            ->assertSee('5 Tahunan')
-            ->assertSee('Tahunan');
+            ->assertSee('Servis')
+            ->assertSee('Catatan');
 
         $this->post('/aset/kendaraan', [
             'category' => 'pemeliharaan',
@@ -546,6 +546,7 @@ class AssetTest extends TestCase
             'five_year_tax_cost' => '1.500.000',
             'annual_tax_due_date' => '2027-02-15',
             'annual_tax_cost' => '750.000',
+            'details' => 'Ganti oli dan cek rem',
         ])->assertRedirect('/aset/kendaraan?tab=pemeliharaan');
 
         $record = AssetRecord::query()->where('category', 'pemeliharaan')->firstOrFail();
@@ -554,6 +555,7 @@ class AssetTest extends TestCase
         $this->assertSame('1500000.00', $record->five_year_tax_cost);
         $this->assertSame('2027-02-15', $record->annual_tax_due_date->toDateString());
         $this->assertSame('750000.00', $record->annual_tax_cost);
+        $this->assertSame('Ganti oli dan cek rem', $record->details);
 
         $this->get('/aset/kendaraan?tab=pemeliharaan')
             ->assertOk()
@@ -561,7 +563,8 @@ class AssetTest extends TestCase
             ->assertSee('B 1234 XYZ')
             ->assertSee('R6')
             ->assertSee('Rp1.500.000')
-            ->assertSee('Rp750.000');
+            ->assertSee('Rp750.000')
+            ->assertSee('Ganti oli dan cek rem');
     }
 
     public function test_vehicle_type_is_limited_to_supported_options(): void
@@ -640,7 +643,7 @@ class AssetTest extends TestCase
 
         foreach ([
             'pemeliharaan-ac' => 'Ruang Sekretariat',
-            'pemeliharaan-pompa-air' => 'Post 1',
+            'pemeliharaan-pompa-air' => 'Pos 1',
         ] as $section => $itemName) {
             $this->actingAs($operator)->post("/aset/{$section}", [
                 'item_name' => $itemName,
@@ -656,7 +659,7 @@ class AssetTest extends TestCase
         ]);
         $this->assertDatabaseHas('asset_records', [
             'section' => 'pemeliharaan-pompa-air',
-            'item_name' => 'Post 1',
+            'item_name' => 'Pos 1',
         ]);
     }
 
@@ -676,7 +679,7 @@ class AssetTest extends TestCase
             ->assertOk()
             ->assertSee('Gambiran')
             ->assertSee('Tegal Turi')
-            ->assertSee('Post 1');
+            ->assertSee('Pos 1');
 
         $this->post('/aset/pemeliharaan-ac', [
             'item_name' => 'Lokasi Tidak Terdaftar',

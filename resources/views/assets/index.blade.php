@@ -295,7 +295,7 @@
                         </div>
                     @elseif($section === 'kendaraan' && $category === 'pemeliharaan')
                         <div>
-                            <label for="five_year_tax_due_date" class="label">5 Tahunan <span class="text-xs font-medium text-slate-400">Tanggal jatuh tempo</span></label>
+                            <label for="five_year_tax_due_date" class="label">Servis <span class="text-xs font-medium text-slate-400">Tanggal jatuh tempo</span></label>
                             <input id="five_year_tax_due_date" name="five_year_tax_due_date" type="date"
                                    value="{{ old('five_year_tax_due_date', $editing?->five_year_tax_due_date?->format('Y-m-d')) }}"
                                    class="input @error('five_year_tax_due_date') !border-rose-400 @enderror">
@@ -310,7 +310,7 @@
                             @error('five_year_tax_cost')<p class="field-error">{{ $message }}</p>@enderror
                         </div>
                         <div>
-                            <label for="annual_tax_due_date" class="label">Tahunan <span class="text-xs font-medium text-slate-400">Tanggal jatuh tempo</span></label>
+                            <label for="annual_tax_due_date" class="label">Servis <span class="text-xs font-medium text-slate-400">Tanggal jatuh tempo</span></label>
                             <input id="annual_tax_due_date" name="annual_tax_due_date" type="date"
                                    value="{{ old('annual_tax_due_date', $editing?->annual_tax_due_date?->format('Y-m-d')) }}"
                                    class="input @error('annual_tax_due_date') !border-rose-400 @enderror">
@@ -323,6 +323,13 @@
                                    value="{{ old('annual_tax_cost', $editing?->annual_tax_cost) }}"
                                    class="input @error('annual_tax_cost') !border-rose-400 @enderror">
                             @error('annual_tax_cost')<p class="field-error">{{ $message }}</p>@enderror
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label for="details" class="label">Catatan</label>
+                            <textarea id="details" name="details" rows="2" maxlength="2000"
+                                      placeholder="Tambahkan catatan pemeliharaan"
+                                      class="textarea @error('details') !border-rose-400 @enderror">{{ old('details', $editing?->details) }}</textarea>
+                            @error('details')<p class="field-error">{{ $message }}</p>@enderror
                         </div>
                     @elseif($section !== 'kendaraan' || $category === 'pemeliharaan')
                         <div>
@@ -433,13 +440,14 @@
                     <colgroup>
                         @if($section === 'kendaraan')
                             @if($category === 'pemeliharaan')
-                                <col style="width: {{ $canManage ? '14%' : '16%' }}">
-                                <col style="width: {{ $canManage ? '14%' : '15%' }}">
-                                <col style="width: {{ $canManage ? '10%' : '11%' }}">
-                                <col style="width: 14%">
-                                <col style="width: {{ $canManage ? '11%' : '14%' }}">
-                                <col style="width: 14%">
-                                <col style="width: {{ $canManage ? '11%' : '16%' }}">
+                                <col style="width: {{ $canManage ? '12%' : '14%' }}">
+                                <col style="width: {{ $canManage ? '12%' : '13%' }}">
+                                <col style="width: {{ $canManage ? '9%' : '10%' }}">
+                                <col style="width: 12%">
+                                <col style="width: {{ $canManage ? '10%' : '12%' }}">
+                                <col style="width: 12%">
+                                <col style="width: {{ $canManage ? '10%' : '12%' }}">
+                                <col style="width: {{ $canManage ? '14%' : '17%' }}">
                             @else
                                 <col style="width: {{ $canManage ? '12%' : '14%' }}">
                                 <col style="width: {{ $canManage ? '16%' : '18%' }}">
@@ -465,10 +473,11 @@
                                     <th class="px-2 py-3 sm:px-3">Merk</th>
                                     <th class="px-2 py-3 sm:px-3">Plat</th>
                                     <th class="px-2 py-3 sm:px-3">Jenis</th>
-                                    <th class="px-2 py-3 sm:px-3">5 Tahunan</th>
+                                    <th class="px-2 py-3 sm:px-3">Servis</th>
                                     <th class="px-2 py-3 sm:px-3">Biaya</th>
-                                    <th class="px-2 py-3 sm:px-3">Tahunan</th>
+                                    <th class="px-2 py-3 sm:px-3">Servis</th>
                                     <th class="px-2 py-3 sm:px-3">Biaya</th>
+                                    <th class="px-2 py-3 sm:px-3">Catatan</th>
                                 @else
                                     <th class="px-2 py-3 sm:px-3">Merk</th>
                                     <th class="px-2 py-3 sm:px-3">Nomor Plat</th>
@@ -508,6 +517,7 @@
                                         <td class="break-words px-2 py-3 text-xs font-semibold text-slate-700 sm:px-3">
                                             {{ $record->annual_tax_cost !== null ? 'Rp'.number_format((float) $record->annual_tax_cost, 0, ',', '.') : '—' }}
                                         </td>
+                                        <td class="break-words whitespace-pre-line px-2 py-3 text-xs text-slate-600 sm:px-3">{{ $record->details ?: '—' }}</td>
                                     @else
                                         <td class="break-words px-2 py-3 font-bold text-slate-800 sm:px-3">{{ $record->vehicle_brand ?: '—' }}</td>
                                         <td class="break-words px-2 py-3 font-bold text-slate-800 sm:px-3">{{ $record->license_plate }}</td>

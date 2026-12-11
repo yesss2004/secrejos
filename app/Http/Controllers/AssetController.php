@@ -365,7 +365,7 @@ class AssetController extends Controller
             ->get();
 
         if ($section === 'kendaraan' && $category === 'pemeliharaan') {
-            $columns = ['Merk', 'Nomor Plat', 'Jenis', 'Jatuh Tempo 5 Tahunan', 'Biaya 5 Tahunan (Rp)', 'Jatuh Tempo Tahunan', 'Biaya Tahunan (Rp)'];
+            $columns = ['Merk', 'Nomor Plat', 'Jenis', 'Tanggal Servis', 'Biaya Servis (Rp)', 'Tanggal Servis', 'Biaya Servis (Rp)', 'Catatan'];
             $totalFieldsByColumn = [4 => 'five_year_tax_cost', 6 => 'annual_tax_cost'];
             $numericColumns = array_keys($totalFieldsByColumn);
             $rows = $records->map(fn (AssetRecord $record) => [
@@ -376,6 +376,7 @@ class AssetController extends Controller
                 $record->five_year_tax_cost,
                 $record->annual_tax_due_date?->format('d/m/Y'),
                 $record->annual_tax_cost,
+                $record->details,
             ])->all();
         } elseif ($section === 'kendaraan' && $category === 'bbm') {
             $columns = ['Tanggal', 'Merk', 'Nomor Plat', 'Jenis', 'Liter', 'Harga/Liter (Rp)', 'Total BBM (Rp)', 'Catatan'];
@@ -447,8 +448,8 @@ class AssetController extends Controller
     {
         $fields = match (true) {
             $section === 'kendaraan' && $category === 'pemeliharaan' => [
-                'five_year_tax_cost' => ['label' => 'Total Biaya 5 Tahunan', 'format' => 'currency'],
-                'annual_tax_cost' => ['label' => 'Total Biaya Tahunan', 'format' => 'currency'],
+                'five_year_tax_cost' => ['label' => 'Total Biaya Servis', 'format' => 'currency'],
+                'annual_tax_cost' => ['label' => 'Total Biaya Servis', 'format' => 'currency'],
             ],
             $section === 'kendaraan' && $category === 'bbm' => [
                 'liters' => ['label' => 'Total Liter', 'format' => 'liters'],
@@ -520,6 +521,7 @@ class AssetController extends Controller
                     'five_year_tax_cost' => ['nullable', 'numeric', 'min:0', 'max:9999999999999.99'],
                     'annual_tax_due_date' => ['nullable', 'date'],
                     'annual_tax_cost' => ['nullable', 'numeric', 'min:0', 'max:9999999999999.99'],
+                    'details' => ['nullable', 'string', 'max:2000'],
                 ];
             } elseif ($category === 'bbm') {
                 $rules += [
