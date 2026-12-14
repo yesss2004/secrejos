@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\Issue;
 use App\Models\Letter;
 use App\Models\Report;
 use Illuminate\Support\Carbon;
@@ -42,12 +43,14 @@ class AppServiceProvider extends ServiceProvider
                 ->where('status', 'baru')
                 ->count();
 
+            $issueCount = Issue::where('status', '!=', 'selesai')->count();
+
             $pendingPreview = (clone $pendingReports)->with('user')
                 ->latest()
                 ->take(4)
                 ->get();
 
-            $view->with(compact('pendingCount', 'newLettersCount', 'pendingPreview'));
+            $view->with(compact('pendingCount', 'newLettersCount', 'issueCount', 'pendingPreview'));
         });
     }
 }

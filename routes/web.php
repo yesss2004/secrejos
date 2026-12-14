@@ -29,6 +29,9 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
+    Route::view('/panduan', 'pages.guide')->name('guide');
+    Route::view('/aset/peminjaman', 'assets.loans')->name('assets.loans');
+    Route::view('/aset/kondisi', 'assets.condition')->name('assets.condition');
     Route::get('/aset/kendaraan/data/export', [VehicleController::class, 'export'])->name('vehicles.export');
     Route::get('/aset/kendaraan/data/print', [VehicleController::class, 'print'])->name('vehicles.print');
     Route::post('/aset/kendaraan/data/print', [VehicleController::class, 'printSelected'])->name('vehicles.print.selected');
@@ -110,6 +113,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
     Route::middleware('role:admin')->group(function () {
+        Route::view('/pengaturan', 'pages.settings')->name('settings.index');
         Route::get('/users', [UserController::class, 'index'])->name('users.index');
         Route::get('/users/create', [UserController::class, 'create'])->name('users.create');
         Route::post('/users', [UserController::class, 'store'])->name('users.store');

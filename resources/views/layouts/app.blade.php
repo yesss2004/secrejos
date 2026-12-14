@@ -4,11 +4,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <link rel="icon" type="image/png" href="{{ asset('logo-bpbd-kota.png') }}">
-    <meta name="theme-color" content="#08111f">
+    <meta name="theme-color" content="#061421">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <meta name="description" content="Sistem rekap laporan pribadi — dashboard untuk mencatat, menilai, dan menampilkan laporan yang saya input sendiri.">
+    <meta name="description" content="e-Secretariat — ruang kerja terpadu untuk monitoring, persuratan, arsip, laporan, perencanaan, dan pengelolaan aset sekretariat.">
 
-    <title>@yield('title', 'Dashboard') &middot; Rekap Laporan Saya</title>
+    <title>@yield('title', 'Dashboard') &middot; e-Secretariat</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,126 +18,200 @@
     @stack('head')
 </head>
 <body class="page-bg min-h-full antialiased">
-    <div id="sidebar-overlay" class="fixed inset-0 z-40 hidden bg-ink-950/60 backdrop-blur-sm lg:hidden"></div>
+    @php
+        $assetRouteActive = request()->routeIs('assets.*') || request()->routeIs('vehicles.*');
+        $loanRouteActive = request()->routeIs('assets.loans');
+        $conditionRouteActive = request()->routeIs('assets.condition');
+        $maintenanceAcRouteActive = request()->routeIs('assets.index') && request()->route('section') === 'pemeliharaan-ac';
+        $maintenancePumpRouteActive = request()->routeIs('assets.index') && request()->route('section') === 'pemeliharaan-pompa-air';
+        $assetListRouteActive = request()->routeIs('vehicles.*')
+            || (request()->routeIs('assets.index') && request()->route('section') === 'kendaraan');
+    @endphp
 
-    <aside id="sidebar" class="sidebar-shell sidebar-grid fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[calc(100vw_-_3rem)] -translate-x-full flex-col overflow-hidden transition-transform duration-300 ease-out lg:translate-x-0">
-        <div class="relative px-5 pb-5 pt-6">
-            <a href="{{ route('dashboard') }}" class="flex items-center gap-3">
-                <x-brand-mark class="h-11 w-11" />
-                <div class="min-w-0">
-                    <p class="truncate text-[17px] font-extrabold tracking-[-0.02em] text-white">Sekretariat</p>
-                    <p class="text-[9px] font-bold uppercase tracking-[0.2em] text-emerald-300/80">Dashboard Utama</p>
-                </div>
+    <div id="sidebar-overlay" class="fixed inset-0 z-40 hidden bg-ink-950/70 backdrop-blur-sm lg:hidden"></div>
+
+    <aside id="sidebar" class="sidebar-shell sidebar-grid fixed inset-y-0 left-0 z-50 flex w-[288px] max-w-[calc(100vw_-_3.5rem)] -translate-x-full flex-col overflow-hidden transition-transform duration-300 ease-out lg:translate-x-0">
+        <div class="relative flex items-center gap-3 px-5 pb-4 pt-5">
+            <a href="{{ route('dashboard') }}" class="flex min-w-0 flex-1 items-center gap-3">
+                <span class="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/[0.06] ring-1 ring-inset ring-white/10">
+                    <x-brand-mark class="h-8 w-8" />
+                    <span class="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[#0a1d31] bg-emerald-400"></span>
+                </span>
+                <span class="min-w-0">
+                    <span class="block truncate text-[16px] font-extrabold tracking-[-0.02em] text-white">e-Secretariat</span>
+                    <span class="mt-0.5 block truncate text-[9px] font-bold uppercase tracking-[0.2em] text-emerald-300/80">Sekretariat Utama</span>
+                </span>
             </a>
+            <button type="button" data-sidebar-toggle class="rounded-xl p-2 text-slate-400 transition hover:bg-white/10 hover:text-white lg:hidden" aria-label="Tutup menu">
+                <x-icon name="x" class="h-4 w-4" />
+            </button>
         </div>
 
-        <div class="mx-4 h-px bg-white/[0.07]"></div>
+        <div class="mx-4 flex items-center gap-2 rounded-xl border border-white/[0.07] bg-white/[0.035] px-3 py-2.5">
+            <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-400/10 text-emerald-300">
+                <x-icon name="building" class="h-3.5 w-3.5" />
+            </span>
+            <span class="min-w-0 flex-1">
+                <span class="block truncate text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">Ruang kerja</span>
+                <span class="block truncate text-[12px] font-bold text-slate-100">Sekretariat Daerah</span>
+            </span>
+            <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_0_3px_rgba(52,211,153,0.14)]"></span>
+        </div>
 
-        <nav class="hide-scrollbar relative flex-1 overflow-y-auto px-3 py-2">
+        <nav class="hide-scrollbar relative mt-1 flex-1 overflow-y-auto px-3 pb-4">
             <p class="nav-label">Menu Utama</p>
 
-            <a href="{{ route('dashboard') }}" class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}">
-                <x-icon name="dashboard" />
-                <span>Dashboard Utama</span>
+            <a href="{{ route('dashboard') }}" class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}" @if(request()->routeIs('dashboard')) aria-current="page" @endif>
+                <x-icon name="home" />
+                <span class="min-w-0 flex-1">
+                    <span class="block truncate">Beranda</span>
+                    <span class="nav-subtitle">Ringkasan &amp; Dashboard Utama</span>
+                </span>
             </a>
 
             @if(auth()->user()->canManageData())
-                <a href="{{ route('monitoring.index') }}" class="nav-link {{ request()->routeIs('monitoring.*') ? 'active' : '' }}">
-                    <x-icon name="list" />
+                <a href="{{ route('monitoring.index') }}" class="nav-link {{ request()->routeIs('monitoring.*') ? 'active' : '' }}" @if(request()->routeIs('monitoring.*')) aria-current="page" @endif>
+                    <x-icon name="activity" />
                     <span>Monitoring</span>
+                    <span class="nav-pill">Live</span>
                 </a>
             @endif
 
             @if(auth()->user()->canManageData() || auth()->user()->canReview())
-                <a href="{{ route('issues.index') }}" class="nav-link {{ request()->routeIs('issues.*') ? 'active' : '' }}">
+                <a href="{{ route('issues.index') }}" class="nav-link {{ request()->routeIs('issues.*') ? 'active' : '' }}" @if(request()->routeIs('issues.*')) aria-current="page" @endif>
                     <x-icon name="alert" />
                     <span>Kendala</span>
+                    <span class="nav-badge {{ ($issueCount ?? 0) > 0 ? 'nav-badge-rose' : 'nav-badge-muted' }}">{{ $issueCount ?? 0 }}</span>
                 </a>
             @endif
 
             @if(auth()->user()->canManageData())
-                <a href="{{ route('targets.index') }}" class="nav-link {{ request()->routeIs('targets.*') ? 'active' : '' }}">
+                <a href="{{ route('targets.index') }}" class="nav-link {{ request()->routeIs('targets.*') ? 'active' : '' }}" @if(request()->routeIs('targets.*')) aria-current="page" @endif>
                     <x-icon name="calendar" />
                     <span>Target &amp; Jadwal</span>
                 </a>
-                <a href="{{ route('letters.index') }}" class="nav-link {{ request()->routeIs('letters.*') ? 'active' : '' }}">
+                <a href="{{ route('letters.index') }}" class="nav-link {{ request()->routeIs('letters.*') ? 'active' : '' }}" @if(request()->routeIs('letters.*')) aria-current="page" @endif>
                     <x-icon name="mail" />
                     <span>Persuratan &amp; Arsip</span>
+                    @if(($newLettersCount ?? 0) > 0)
+                        <span class="nav-dot" title="{{ $newLettersCount }} surat baru"></span>
+                    @endif
                 </a>
             @endif
 
-            <a href="{{ route('reports.index') }}" class="nav-link {{ request()->routeIs('reports.*') ? 'active' : '' }}">
+            <a href="{{ route('reports.index') }}" class="nav-link {{ request()->routeIs('reports.*') ? 'active' : '' }}" @if(request()->routeIs('reports.*')) aria-current="page" @endif>
                 <x-icon name="chart" />
                 <span>Laporan &amp; Rekapitulasi</span>
             </a>
 
-            <a href="{{ route('plans.index') }}" class="nav-link {{ request()->routeIs('plans.*') ? 'active' : '' }}">
+            <a href="{{ route('plans.index') }}" class="nav-link {{ request()->routeIs('plans.*') ? 'active' : '' }}" @if(request()->routeIs('plans.*')) aria-current="page" @endif>
                 <x-icon name="document" />
                 <span>Perencanaan &amp; Anggaran</span>
             </a>
 
-            <details class="group" @if(request()->routeIs('assets.*')) open @endif>
-                <summary class="nav-link list-none cursor-pointer">
+            <details class="group" @if($assetRouteActive) open @endif>
+                <summary class="nav-link nav-parent list-none cursor-pointer {{ $assetRouteActive ? 'is-open' : '' }}">
                     <x-icon name="briefcase" />
                     <span class="flex-1">Aset</span>
-                    <x-icon name="chevron-down" class="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
+                    <span class="nav-parent-hint">{{ $assetRouteActive ? 'terbuka' : '3 menu' }}</span>
+                    <x-icon name="chevron-down" class="h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-open:rotate-180" />
                 </summary>
-                <div class="mt-1 space-y-1">
-                    <a href="{{ route('assets.index', ['section' => 'kendaraan', 'tab' => 'pemeliharaan']) }}"
-                       class="nav-link !pl-10 !text-[12px] {{ request()->route('section') === 'kendaraan' ? 'active' : '' }}">
-                        <span>Kendaraan</span>
+                <div class="nav-submenu">
+                    <a href="{{ route('vehicles.index') }}" class="nav-sublink {{ $assetListRouteActive ? 'active' : '' }}" @if($assetListRouteActive) aria-current="page" @endif>
+                        <span class="nav-submenu-dot"></span>
+                        Daftar Aset
                     </a>
-                    <a href="{{ route('assets.index', ['section' => 'pemeliharaan-ac']) }}"
-                       class="nav-link !pl-10 !text-[12px] {{ request()->route('section') === 'pemeliharaan-ac' ? 'active' : '' }}">
-                        <span>Pemeliharaan AC</span>
+                    <a href="{{ route('assets.loans') }}" class="nav-sublink {{ $loanRouteActive ? 'active' : '' }}" @if($loanRouteActive) aria-current="page" @endif>
+                        <span class="nav-submenu-dot"></span>
+                        Peminjaman / Mutasi
                     </a>
-                    <a href="{{ route('assets.index', ['section' => 'pemeliharaan-pompa-air']) }}"
-                       class="nav-link !pl-10 !text-[12px] {{ request()->route('section') === 'pemeliharaan-pompa-air' ? 'active' : '' }}">
-                        <span>Pemeliharaan Pompa Air</span>
+                    <a href="{{ route('assets.condition') }}" class="nav-sublink {{ $conditionRouteActive ? 'active' : '' }}" @if($conditionRouteActive) aria-current="page" @endif>
+                        <span class="nav-submenu-dot"></span>
+                        Kondisi
                     </a>
+
+                    <div class="mt-2 border-t border-white/[0.06] pt-2">
+                        <p class="nav-subgroup-label">Pemeliharaan</p>
+                        <a href="{{ route('assets.index', ['section' => 'pemeliharaan-ac']) }}" class="nav-sublink {{ $maintenanceAcRouteActive ? 'active' : '' }}" @if($maintenanceAcRouteActive) aria-current="page" @endif>
+                            <span class="nav-submenu-dot"></span>
+                            Pemeliharaan AC
+                        </a>
+                        <a href="{{ route('assets.index', ['section' => 'pemeliharaan-pompa-air']) }}" class="nav-sublink {{ $maintenancePumpRouteActive ? 'active' : '' }}" @if($maintenancePumpRouteActive) aria-current="page" @endif>
+                            <span class="nav-submenu-dot"></span>
+                            Pemeliharaan Pompa Air
+                        </a>
+                    </div>
                 </div>
             </details>
 
-            @if(auth()->user()->isAdmin())
-                <a href="{{ route('users.index') }}" class="nav-link {{ request()->routeIs('users.*') ? 'active' : '' }}">
-                    <x-icon name="users" />
-                    <span>Manajemen Pengguna</span>
-                </a>
-            @endif
+            @if(auth()->user()->isAdmin() || auth()->user()->canManageData())
+                <p class="nav-label">Administrasi</p>
 
-            <a href="{{ route('profile.edit') }}" class="nav-link {{ request()->routeIs('profile.*') ? 'active' : '' }}">
+                @if(auth()->user()->isAdmin())
+                    <a href="{{ route('users.index') }}" class="nav-link {{ request()->routeIs('users.*') ? 'active' : '' }}" @if(request()->routeIs('users.*')) aria-current="page" @endif>
+                        <x-icon name="users" />
+                        <span>Manajemen Pengguna</span>
+                    </a>
+                @endif
+
+                @if(auth()->user()->canManageData())
+                    <a href="{{ route('activities.index') }}" class="nav-link {{ request()->routeIs('activities.*') ? 'active' : '' }}" @if(request()->routeIs('activities.*')) aria-current="page" @endif>
+                        <x-icon name="clock" />
+                        <span>Log Aktivitas</span>
+                    </a>
+                @endif
+
+                @if(auth()->user()->isAdmin())
+                    <a href="{{ route('settings.index') }}" class="nav-link {{ request()->routeIs('settings.*') ? 'active' : '' }}" @if(request()->routeIs('settings.*')) aria-current="page" @endif>
+                        <x-icon name="settings" />
+                        <span>Pengaturan / Master Data</span>
+                    </a>
+                @endif
+            @endif
+        </nav>
+
+        <div class="relative border-t border-white/[0.07] px-3 pb-3 pt-2">
+            <p class="nav-label !px-1 !pb-1.5 !pt-1 !text-[9px]">Bantuan &amp; Akun</p>
+
+            <a href="{{ route('guide') }}" class="nav-link nav-link-compact {{ request()->routeIs('guide') ? 'active' : '' }}" @if(request()->routeIs('guide')) aria-current="page" @endif>
+                <x-icon name="book" />
+                <span>Panduan</span>
+                <span class="ml-auto rounded-md border border-white/10 px-1.5 py-0.5 text-[9px] font-bold text-slate-400">?</span>
+            </a>
+
+            <a href="{{ route('profile.edit') }}" class="nav-link nav-link-compact {{ request()->routeIs('profile.*') ? 'active' : '' }}" @if(request()->routeIs('profile.*')) aria-current="page" @endif>
                 <x-icon name="user" />
                 <span>Profil Saya</span>
             </a>
 
-        </nav>
+            <form method="POST" action="{{ route('logout') }}">
+                @csrf
+                <button type="submit" class="nav-link nav-link-compact nav-link-danger w-full">
+                    <x-icon name="logout" />
+                    <span>Keluar</span>
+                </button>
+            </form>
 
-        <div class="relative border-t border-white/[0.07] p-3">
-            <div class="flex items-center gap-2.5 rounded-xl px-2 py-2">
-                <x-avatar :user="auth()->user()" size="sm" />
+            <div class="mt-2 flex items-center gap-2.5 rounded-xl border border-white/[0.06] bg-white/[0.035] px-2.5 py-2">
+                <x-avatar :user="auth()->user()" size="sm" ring />
                 <div class="min-w-0 flex-1">
-                    <p class="truncate text-[12px] font-bold text-white">{{ auth()->user()->name }}</p>
+                    <p class="truncate text-[11.5px] font-bold text-white">{{ auth()->user()->name }}</p>
                     <p class="truncate text-[10px] text-slate-400">{{ auth()->user()->role_label }}</p>
                 </div>
-                <form method="POST" action="{{ route('logout') }}">
-                    @csrf
-                    <button type="submit" class="rounded-lg p-2 text-slate-400 transition hover:bg-white/10 hover:text-rose-300" title="Keluar">
-                        <x-icon name="logout" class="h-4 w-4" />
-                    </button>
-                </form>
+                <span class="h-2 w-2 shrink-0 rounded-full bg-emerald-400" title="Aktif"></span>
             </div>
         </div>
     </aside>
 
-    <div class="lg:pl-[280px]">
-        <header class="{{ request()->routeIs('dashboard') ? 'hidden' : 'sticky top-0 z-30 border-b border-slate-200/70 bg-white/80 backdrop-blur-xl' }}">
+    <div class="lg:pl-[288px]">
+        <header class="sticky top-0 z-30 border-b border-slate-200/70 bg-white/85 backdrop-blur-xl">
             <div class="mx-auto flex h-16 max-w-[1680px] items-center gap-2 px-3 sm:h-[72px] sm:gap-3 sm:px-6 lg:px-8">
                 <button type="button" data-sidebar-toggle class="btn-ghost -ml-2 !p-2.5 lg:hidden" aria-label="Buka menu">
                     <x-icon name="menu" class="h-5 w-5" />
                 </button>
 
                 <div class="hidden min-w-0 xl:block">
-                    <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">{{ now()->locale('id')->translatedFormat('l, d F Y') }}</p>
+                    <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">@yield('eyebrow', 'Ruang Kerja')</p>
                     <p class="truncate text-[15px] font-extrabold tracking-tight text-ink-900">@yield('title', 'Dashboard')</p>
                 </div>
 
@@ -147,7 +221,7 @@
                         <x-icon name="search" class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                         <input id="global-search" type="search" name="q" value="{{ request()->routeIs('search') ? request('q') : '' }}"
                                placeholder="Cari dashboard, laporan, aset, kendala, atau surat..."
-                               class="input !rounded-xl !bg-slate-50/80 !py-2.5 !pl-10 !pr-10 !text-[13px] focus:!bg-white">
+                               class="input !rounded-xl !border-slate-200 !bg-slate-50/80 !py-2.5 !pl-10 !pr-10 !text-[13px] focus:!border-emerald-400 focus:!bg-white">
                         <kbd class="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-400 sm:block">/</kbd>
                     </div>
                 </form>
@@ -199,6 +273,12 @@
                     </div>
                     @endif
 
+                    @if(auth()->user()->canManageData())
+                        <a href="{{ route('reports.create') }}" class="btn-primary btn-sm hidden !rounded-xl !px-3.5 sm:inline-flex">
+                            <x-icon name="plus" class="h-3.5 w-3.5" /> <span class="hidden md:inline">Laporan</span>
+                        </a>
+                    @endif
+
                     <div class="relative">
                         <button type="button" data-dropdown-toggle="user-menu" class="flex items-center gap-2 rounded-xl p-1 pr-2 transition hover:bg-slate-100">
                             <x-avatar :user="auth()->user()" size="sm" />
@@ -217,6 +297,9 @@
                             <div class="p-1.5">
                                 <a href="{{ route('profile.edit') }}" class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900">
                                     <x-icon name="user" class="h-4 w-4 text-slate-400" /> Profil Saya
+                                </a>
+                                <a href="{{ route('guide') }}" class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900">
+                                    <x-icon name="book" class="h-4 w-4 text-slate-400" /> Panduan Penggunaan
                                 </a>
                                 @if(auth()->user()->canManageData())
                                     <a href="{{ route('activities.index') }}" class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900">
@@ -238,7 +321,7 @@
             </div>
         </header>
 
-        <main class="{{ request()->routeIs('dashboard') ? 'mx-auto max-w-[1680px] px-3 py-4 sm:px-6 lg:px-8 lg:py-8' : 'mx-auto max-w-[1680px] px-3 py-5 sm:px-6 lg:px-8 lg:py-8' }}">
+        <main class="mx-auto max-w-[1680px] px-3 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-7">
             @yield('content')
 
             <footer class="mt-10 flex flex-col items-center justify-between gap-2 border-t border-slate-200/70 py-5 text-[11px] text-slate-400 sm:flex-row">
