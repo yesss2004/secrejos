@@ -7,10 +7,10 @@
 @endsection
 
 @section('content')
-    <div class="mb-8">
-        <p class="mb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-600">Selamat datang</p>
-        <h1 class="text-[26px] font-extrabold leading-tight tracking-[-0.03em] text-ink-900 sm:text-[30px]">Masuk ke e-Secretariat</h1>
-        <p class="mt-2 text-sm leading-relaxed text-slate-500">Gunakan akun sekretariat Anda. Menu dan fitur disesuaikan dengan hak akses peran pengguna.</p>
+    <div class="mb-8 font-sans">
+        <p class="mb-2 text-[11px] font-extrabold uppercase tracking-[0.18em] text-emerald-600">Selamat datang</p>
+        <h1 class="text-[28px] font-extrabold leading-tight tracking-[-0.03em] text-ink-900 sm:text-[30px]">Masuk ke e-Secretariat</h1>
+        <p class="mt-2 text-[14px] leading-relaxed text-slate-500 sm:text-[14px]">Gunakan akun sekretariat Anda. Menu dan fitur disesuaikan dengan hak akses peran pengguna.</p>
     </div>
 
     <form method="POST" action="{{ route('login.store') }}" class="space-y-4">
