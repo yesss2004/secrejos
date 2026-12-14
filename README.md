@@ -76,7 +76,7 @@ Aplikasi ini dibuat sebagai solusi terintegrasi bagi sekretariat organisasi/inst
 
 | Peran | Email | Kata sandi |
 |---|---|---|
-| Admin | `admin@sekretariat.go.id` | `password` |
+| Admin | `admin@sekretariat.go.id` | `sekretariat2026` |
 
 Admin dapat membuat akun Operator, Verifikator, dan Pimpinan melalui menu **Manajemen Pengguna**. Semua akun aktif dapat masuk; akses fitur dibatasi berdasarkan peran. Ganti kata sandi awal sebelum aplikasi digunakan bersama.
 
@@ -176,7 +176,7 @@ Sebelum deploy, siapkan environment variable berikut di Vercel (Project Settings
 
 Cara paling cepat: buka **Vercel Dashboard → Storage/Marketplace → Neon**, buat database gratis, lalu hubungkan ke project. Image sudah menyertakan ekstensi `pdo_mysql` dan `pdo_pgsql`, jadi cukup set `DB_CONNECTION=pgsql` (connection string Neon terbaca otomatis dari `DATABASE_URL_UNPOOLED`).
 
-Container menjalankan `php artisan migrate --force` dan `php artisan db:seed --force` otomatis setiap kali start, jadi tabel dan akun admin (`admin@sekretariat.go.id` / `password`) tersedia tanpa perintah manual. Jika ingin menjalankannya manual dari lokal:
+Container menjalankan `php artisan migrate --force` dan `php artisan db:seed --force` otomatis setiap kali start, jadi tabel dan akun admin (`admin@sekretariat.go.id` / `sekretariat2026`) tersedia tanpa perintah manual. Jika ingin menjalankannya manual dari lokal:
 
 ```bash
 vercel env pull .env.production

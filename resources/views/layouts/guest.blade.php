@@ -8,26 +8,22 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Masuk') &middot; e-Secretariat</title>
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-full bg-[#f4f6fa] antialiased">
     <div class="guest-login-shell">
         <aside class="guest-photo-panel" style="background-image: linear-gradient(180deg, rgba(8,28,49,.08) 0%, rgba(8,28,49,.18) 45%, rgba(8,28,49,.72) 100%), url('{{ asset('bpbd1.jpeg') }}')">
-            <a href="{{ route('login') }}" class="relative z-10 m-10 flex items-center gap-3 xl:m-14">
+            <a href="{{ route('login') }}" class="relative z-10 m-5 flex items-center gap-3 sm:m-8 lg:m-10 xl:m-14">
                 <span class="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/30 bg-white/90 shadow-lg backdrop-blur-sm">
                     <x-brand-mark class="h-8 w-8" />
                 </span>
                 <div>
-                    <p class="text-[21px] font-extrabold tracking-[-0.03em] text-white drop-shadow">e-Secretariat</p>
-                    <p class="text-[9px] font-bold uppercase tracking-[0.22em] text-white/80">BPBD Kota Yogyakarta</p>
+                    <p class="text-[18px] font-extrabold tracking-[-0.03em] text-white drop-shadow sm:text-[21px]">e-Secretariat</p>
+                    <p class="text-[8px] font-bold uppercase tracking-[0.18em] text-white/80 sm:text-[9px] sm:tracking-[0.22em]">BPBD Kota Yogyakarta</p>
                 </div>
             </a>
 
-            <div class="relative z-10 mt-auto p-10 text-white xl:p-14">
+            <div class="relative z-10 mt-auto hidden p-10 text-white sm:block xl:p-14">
                 <p class="text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-200">Badan Penanggulangan Bencana Daerah</p>
                 <h1 class="mt-3 max-w-xl text-[38px] font-extrabold leading-[1.12] tracking-[-0.035em] xl:text-[46px]">
                     Sistem Informasi Sekretariat

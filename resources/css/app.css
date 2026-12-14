@@ -46,12 +46,16 @@
     .guest-login-shell {
         display: flex;
         min-height: 100vh;
+        min-height: 100svh;
+        flex-direction: column;
     }
 
     .guest-photo-panel {
         position: relative;
-        display: none;
-        width: 54%;
+        display: flex;
+        width: 100%;
+        height: clamp(180px, 26vh, 240px);
+        flex: 0 0 auto;
         flex-direction: column;
         overflow: hidden;
         background-position: center;
@@ -66,8 +70,13 @@
     }
 
     @media (min-width: 1024px) {
+        .guest-login-shell {
+            flex-direction: row;
+        }
+
         .guest-photo-panel {
-            display: flex;
+            width: 54%;
+            height: auto;
         }
 
         .guest-form-panel {
