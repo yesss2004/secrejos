@@ -26,9 +26,10 @@
             $formAction = $editing
                 ? route('assets.update', ['section' => $section, 'assetRecord' => $editing])
                 : route('assets.store', ['section' => $section]);
-            $selectedVehicleType = old('vehicle_type', $editing?->vehicle_type);
-            $selectedVehicleType = in_array($selectedVehicleType, ['R2', 'R3', 'R4', 'R6'], true)
-                ? $selectedVehicleType
+            // $selectedVehicleType dari controller = filter pajak (query param). Jangan ditimpa.
+            $formVehicleType = old('vehicle_type', $editing?->vehicle_type);
+            $formVehicleType = in_array($formVehicleType, ['R2', 'R3', 'R4', 'R6'], true)
+                ? $formVehicleType
                 : null;
             $selectedVehicleBrand = old('vehicle_brand', $editing?->vehicle_brand);
             $editingUnitPrice = $editing?->unit_price;
@@ -42,7 +43,7 @@
             }
             $selectedFuelMonth = (int) old('month', now()->month);
             $selectedFuelYear = (int) old('year', now()->year);
-            $selectedPlateOptions = $vehicleOptions->where('vehicle_type', $selectedVehicleType);
+            $selectedPlateOptions = $vehicleOptions->where('vehicle_type', $formVehicleType);
             if ($selectedVehicleBrand) {
                 $selectedPlateOptions = $selectedPlateOptions->where('vehicle_brand', $selectedVehicleBrand);
             }
@@ -178,7 +179,7 @@
                         <div>
                             <label for="vehicle_brand" class="label">Merk <span class="text-rose-500">*</span></label>
                             <input id="vehicle_brand" name="vehicle_brand"
-                                   @if($selectedVehicleType) list="vehicle-brands-{{ $selectedVehicleType }}" @endif
+                                   @if($formVehicleType) list="vehicle-brands-{{ $formVehicleType }}" @endif
                                    type="text" maxlength="100" required
                                    value="{{ old('vehicle_brand', $editing?->vehicle_brand) }}"
                                    class="input @error('vehicle_brand') !border-rose-400 @enderror">
@@ -286,13 +287,22 @@
                         </div>
                     @elseif($section === 'kendaraan' && $category === 'pajak')
                         <div>
-                            <label for="annual_tax" class="label">Pajak Tahunan <span class="text-rose-500">*</span></label>
+                            <label for="annual_tax" class="label">Pajak Tahunan (Rp)</label>
                             <input id="annual_tax" name="annual_tax" type="text" inputmode="decimal" data-money-input
-                                   placeholder="Contoh: 1.000.000" required
+                                   placeholder="Contoh: 1.000.000"
                                    value="{{ old('annual_tax', $editing?->annual_tax) }}"
                                    class="input @error('annual_tax') !border-rose-400 @enderror">
                             @error('annual_tax')<p class="field-error">{{ $message }}</p>@enderror
                         </div>
+                        <div>
+                            <label for="five_year_tax_cost" class="label">Pajak 5 Tahunan (Rp)</label>
+                            <input id="five_year_tax_cost" name="five_year_tax_cost" type="text" inputmode="decimal" data-money-input
+                                   placeholder="Contoh: 2.500.000"
+                                   value="{{ old('five_year_tax_cost', $editing?->five_year_tax_cost) }}"
+                                   class="input @error('five_year_tax_cost') !border-rose-400 @enderror">
+                            @error('five_year_tax_cost')<p class="field-error">{{ $message }}</p>@enderror
+                        </div>
+                        <p class="help-text sm:col-span-2">Isi minimal salah satu: pajak tahunan atau pajak 5 tahunan.</p>
                     @elseif($section === 'kendaraan' && $category === 'pemeliharaan')
                         <div>
                             <label for="five_year_tax_due_date" class="label">Servis <span class="text-xs font-medium text-slate-400">Tanggal jatuh tempo</span></label>
@@ -352,10 +362,28 @@
                                   class="textarea @error('details') !border-rose-400 @enderror">{{ old('details', $editing?->details) }}</textarea>
                         @error('details')<p class="field-error">{{ $message }}</p>@enderror
                     </div>
-                @elseif($category === 'pajak' || ($category === 'bbm' && $editing))
+                @elseif($category === 'pajak')
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <label for="details" class="label">Catatan Pajak 1 Tahun</label>
+                            <textarea id="details" name="details" rows="2" maxlength="2000"
+                                      placeholder="Catatan pembayaran pajak tahunan (1 tahun)"
+                                      class="textarea @error('details') !border-rose-400 @enderror">{{ old('details', $editing?->details) }}</textarea>
+                            @error('details')<p class="field-error">{{ $message }}</p>@enderror
+                        </div>
+                        <div>
+                            <label for="five_year_tax_note" class="label">Catatan Pajak 5 Tahunan</label>
+                            <textarea id="five_year_tax_note" name="five_year_tax_note" rows="2" maxlength="2000"
+                                      placeholder="Catatan pembayaran pajak 5 tahunan"
+                                      class="textarea @error('five_year_tax_note') !border-rose-400 @enderror">{{ old('five_year_tax_note', $editing?->five_year_tax_note) }}</textarea>
+                            @error('five_year_tax_note')<p class="field-error">{{ $message }}</p>@enderror
+                        </div>
+                    </div>
+                @elseif($category === 'bbm' && $editing)
                     <div>
                         <label for="details" class="label">Catatan</label>
                         <textarea id="details" name="details" rows="2" maxlength="2000"
+                                  placeholder="Tambahkan catatan transaksi"
                                   class="textarea @error('details') !border-rose-400 @enderror">{{ old('details', $editing?->details) }}</textarea>
                         @error('details')<p class="field-error">{{ $message }}</p>@enderror
                     </div>
@@ -363,7 +391,7 @@
 
                 <div class="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-between">
                     @if($editing)
-                        <a href="{{ route('assets.index', ['section' => $section, 'tab' => $category]) }}" class="btn-secondary">Batal</a>
+                        <a href="{{ route('assets.index', array_filter(['section' => $section, 'tab' => $category, 'vehicle_type' => ($section === 'kendaraan' && $category === 'pajak') ? ($selectedVehicleType ?? $editing->vehicle_type) : null], fn ($v) => $v !== null && $v !== '')) }}" class="btn-secondary">Batal</a>
                     @else
                         <span></span>
                     @endif
@@ -379,9 +407,20 @@
     <section class="card mx-auto w-full max-w-6xl min-w-0 overflow-hidden">
         <div class="flex flex-col gap-3 border-b border-slate-100 px-6 py-5 sm:flex-row sm:items-start sm:justify-between sm:gap-5">
             <div class="min-w-0 flex-1">
-                <h2 class="text-xl font-extrabold text-slate-900">Riwayat {{ $sectionLabel }}@if($section === 'kendaraan') · {{ $categoryLabel }}@endif</h2>
-                <p class="mt-0.5 text-sm text-slate-500">{{ $records->total() }} data tercatat</p>
-                @if($totals)
+                <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="text-xl font-extrabold text-slate-900">Riwayat {{ $sectionLabel }}@if($section === 'kendaraan') - {{ $categoryLabel }}@endif</h2>
+                </div>
+                @if($section === 'kendaraan' && $category === 'pajak')
+                    <p class="mt-0.5 text-sm text-slate-500">
+                        Pajak tahunan dan pajak 5 tahunan ditampilkan terpisah.
+                        @if(!empty($selectedVehicleType))
+                            <span class="font-semibold text-slate-700">(Jenis kendaraan: {{ $selectedVehicleType }})</span>
+                        @endif
+                    </p>
+                @else
+                    <p class="mt-0.5 text-sm text-slate-500">{{ $records->total() }} data tercatat</p>
+                @endif
+                @if($totals && !($section === 'kendaraan' && $category === 'pajak'))
                     <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
                         @foreach($totals as $total)
                             <p>
@@ -428,11 +467,199 @@
                 @endif
             </div>
             <div class="flex shrink-0 flex-wrap gap-2">
-                <a href="{{ route('assets.export', ['section' => $section, 'tab' => $category, 'month' => $selectedMonth, 'year' => $selectedYear]) }}" class="btn-secondary !min-h-11 !px-4 !text-sm">Excel</a>
-                <a href="{{ route('assets.pdf', ['section' => $section, 'tab' => $category, 'month' => $selectedMonth, 'year' => $selectedYear]) }}" class="btn-secondary !min-h-11 !px-4 !text-sm">Unduh PDF</a>
+                <a href="{{ route('assets.export', array_filter(['section' => $section, 'tab' => $category, 'month' => $selectedMonth, 'year' => $selectedYear, 'vehicle_type' => $selectedVehicleType ?? null], fn ($v) => $v !== null && $v !== '')) }}" class="btn-secondary !min-h-11 !px-4 !text-sm">Excel</a>
+                <a href="{{ route('assets.pdf', array_filter(['section' => $section, 'tab' => $category, 'month' => $selectedMonth, 'year' => $selectedYear, 'vehicle_type' => $selectedVehicleType ?? null], fn ($v) => $v !== null && $v !== '')) }}" class="btn-secondary !min-h-11 !px-4 !text-sm">Unduh PDF</a>
             </div>
         </div>
 
+        @if($section === 'kendaraan' && $category === 'pajak')
+            <div class="border-b border-slate-100 px-6 py-4">
+                <div class="flex flex-wrap items-center gap-2">
+                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Filter Jenis Kendaraan</p>
+                </div>
+                <p class="mt-2 text-xs text-slate-500">Pilih jenis kendaraan, lalu klik <strong>Tampilkan</strong>.</p>
+                <form method="GET" action="{{ route('assets.index', ['section' => $section]) }}" class="mt-3 flex flex-wrap items-end gap-2">
+                    <input type="hidden" name="tab" value="pajak">
+                    @if($selectedMonth !== null)
+                        <input type="hidden" name="month" value="{{ $selectedMonth }}">
+                    @endif
+                    @if($selectedYear !== null)
+                        <input type="hidden" name="year" value="{{ $selectedYear }}">
+                    @endif
+                    <div class="w-40">
+                        <label for="pajak_vehicle_type_filter" class="label">Pilih Jenis</label>
+                        <select id="pajak_vehicle_type_filter" name="vehicle_type" class="select !min-h-10 !py-2 !text-sm" autocomplete="off" data-selected-type="{{ $selectedVehicleType ?? 'R2' }}">
+                            @foreach(['R2', 'R3', 'R4', 'R6'] as $type)
+                                <option value="{{ $type }}" @selected(($selectedVehicleType ?? 'R2') === $type)>{{ $type }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <button type="submit" class="btn-primary !min-h-10 !px-4 !text-sm">Tampilkan</button>
+                </form>
+                <div class="mt-3 flex flex-wrap gap-2">
+                    @foreach(['R2', 'R3', 'R4', 'R6'] as $type)
+                        @php($isActiveType = ($selectedVehicleType ?? 'R2') === $type)
+                        <form method="GET" action="{{ route('assets.index', ['section' => $section]) }}">
+                            <input type="hidden" name="tab" value="pajak">
+                            <input type="hidden" name="vehicle_type" value="{{ $type }}">
+                            @if($selectedMonth !== null)
+                                <input type="hidden" name="month" value="{{ $selectedMonth }}">
+                            @endif
+                            @if($selectedYear !== null)
+                                <input type="hidden" name="year" value="{{ $selectedYear }}">
+                            @endif
+                            <button type="submit"
+                               class="inline-flex min-h-9 items-center gap-2 rounded-xl border px-4 text-xs font-semibold transition {{ $isActiveType ? 'border-emerald-500 bg-emerald-50 text-emerald-800 shadow-sm ring-2 ring-emerald-200' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50' }}"
+                               @if($isActiveType) aria-current="true" @endif>
+                                <span>{{ $type }}</span>
+                            </button>
+                        </form>
+                    @endforeach
+                </div>
+                <p class="mt-2 text-xs text-slate-500">Sedang ditampilkan: <strong class="text-emerald-700">{{ $selectedVehicleType ?? 'R2' }}</strong>.</p>
+
+                </form>
+
+                @if($canManage)
+                    <div class="mt-4 rounded-xl border border-slate-200 bg-white p-4">
+                        <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                                <h3 class="text-sm font-bold text-slate-800">Atur Anggaran Pajak per Jenis Kendaraan</h3>
+                                <p class="text-xs text-slate-500">Masukkan nominal anggaran untuk jenis kendaraan yang dipilih. Nominal ini dipakai pada perhitungan sisa anggaran.</p>
+                            </div>
+                        </div>
+                        <form method="POST" action="{{ route('assets.pajak-budget.store') }}" class="mt-3 grid gap-3 sm:grid-cols-[160px_minmax(0,1fr)_auto] sm:items-end" id="pajak-budget-form">
+                            @csrf
+                            <div>
+                                <label for="budget_vehicle_type" class="label">Jenis Kendaraan <span class="text-rose-500">*</span></label>
+                                <select id="budget_vehicle_type" name="vehicle_type" required class="select @error('vehicle_type') !border-rose-400 @enderror" autocomplete="off" data-selected-type="{{ $selectedVehicleType ?? 'R2' }}">
+                                    @foreach(['R2', 'R3', 'R4', 'R6'] as $type)
+                                        <option value="{{ $type }}" @selected(old('vehicle_type', $selectedVehicleType ?? 'R2') === $type)>{{ $type }}</option>
+                                    @endforeach
+                                </select>
+                                @error('vehicle_type')<p class="field-error">{{ $message }}</p>@enderror
+                            </div>
+                            <div>
+                                <label for="budget_amount" class="label">Nominal Anggaran (Rp) <span class="text-rose-500">*</span></label>
+                                <input id="budget_amount" name="amount" type="text" inputmode="decimal" data-money-input required
+                                       value="{{ old('amount', isset($pajakBudgets[$selectedVehicleType ?? 'R2']) ? number_format((float) $pajakBudgets[$selectedVehicleType ?? 'R2'], 0, ',', '.') : '') }}"
+                                       placeholder="Contoh: 100.000.000"
+                                       class="input @error('amount') !border-rose-400 @enderror">
+                                @error('amount')<p class="field-error">{{ $message }}</p>@enderror
+                            </div>
+                            <div>
+                                <button type="submit" class="btn-primary w-full sm:w-auto">Simpan Anggaran</button>
+                            </div>
+                        </form>
+                        <script>
+                            (function () {
+                                const budgets = @json($pajakBudgets ?? []);
+                                const typeSelect = document.getElementById('budget_vehicle_type');
+                                const amountInput = document.getElementById('budget_amount');
+                                const filterSelect = document.getElementById('pajak_vehicle_type_filter');
+                                const selectedType = @json($selectedVehicleType ?? 'R2');
+
+                                // Paksa select mengikuti jenis aktif dari server (mencegah browser restore nilai lama).
+                                if (filterSelect) filterSelect.value = selectedType;
+                                if (typeSelect) typeSelect.value = selectedType;
+
+                                if (!typeSelect || !amountInput) return;
+                                const format = (value) => {
+                                    const n = Number(value || 0);
+                                    return new Intl.NumberFormat('id-ID').format(n);
+                                };
+                                const syncAmount = (type) => {
+                                    if (Object.prototype.hasOwnProperty.call(budgets, type)) {
+                                        amountInput.value = format(budgets[type]);
+                                    }
+                                };
+                                syncAmount(typeSelect.value);
+                                typeSelect.addEventListener('change', function () {
+                                    syncAmount(this.value);
+                                });
+                            })();
+                        </script>
+                    </div>
+                @endif
+            </div>
+        @endif
+
+        @if($pajakBudget)
+            @php($sisaDana = (float) $pajakBudget['remaining'])
+            <div class="border-b border-slate-100 bg-slate-50/60 px-6 py-5">
+                <div class="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+                    <h3 class="text-sm font-extrabold uppercase tracking-wide text-slate-700">Ringkasan Dana Pajak {{ $selectedVehicleType ? '· '.$selectedVehicleType : '' }}</h3>
+                    <p class="text-xs text-slate-500">Sisa anggaran = Total anggaran {{ $selectedVehicleType ?? '' }} dikurangi total pajak yang digunakan (pajak tahunan + pajak 5 tahunan).</p>
+                </div>
+                <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                    <div class="rounded-xl border border-slate-200 bg-white p-4">
+                        <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Total Anggaran{{ $selectedVehicleType ? ' '.$selectedVehicleType : '' }}</p>
+                        <p class="mt-1 whitespace-nowrap text-base font-extrabold text-slate-900">Rp{{ number_format((float) $pajakBudget['income'], 0, ',', '.') }}</p>
+                    </div>
+                    <div class="rounded-xl border border-slate-200 bg-white p-4">
+                        <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Total Pajak Tahunan</p>
+                        <p class="mt-1 whitespace-nowrap text-base font-extrabold text-slate-900">Rp{{ number_format((float) $pajakBudget['annual'], 0, ',', '.') }}</p>
+                    </div>
+                    <div class="rounded-xl border border-slate-200 bg-white p-4">
+                        <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Total Pajak 5 Tahunan</p>
+                        <p class="mt-1 whitespace-nowrap text-base font-extrabold text-slate-900">Rp{{ number_format((float) $pajakBudget['five_year'], 0, ',', '.') }}</p>
+                    </div>
+                    <div class="rounded-xl border border-amber-200 bg-amber-50 p-4">
+                        <p class="text-[11px] font-semibold uppercase tracking-wide text-amber-700">Total Anggaran yang Digunakan</p>
+                        <p class="mt-1 whitespace-nowrap text-base font-extrabold text-amber-900">Rp{{ number_format((float) $pajakBudget['tax_total'], 0, ',', '.') }}</p>
+                        <p class="mt-1 text-[11px] text-amber-700">Pajak tahunan + pajak 5 tahunan</p>
+                    </div>
+                    <div class="rounded-xl border p-4 {{ $sisaDana < 0 ? 'border-rose-200 bg-rose-50' : 'border-emerald-200 bg-emerald-50' }}">
+                        <p class="text-[11px] font-semibold uppercase tracking-wide {{ $sisaDana < 0 ? 'text-rose-700' : 'text-emerald-700' }}">Sisa Anggaran</p>
+                        <p class="mt-1 whitespace-nowrap text-base font-extrabold {{ $sisaDana < 0 ? 'text-rose-700' : 'text-emerald-700' }}">
+                            {{ $sisaDana < 0 ? '-Rp'.number_format(abs($sisaDana), 0, ',', '.') : 'Rp'.number_format($sisaDana, 0, ',', '.') }}
+                        </p>
+                        <p class="mt-1 text-[11px] {{ $sisaDana < 0 ? 'text-rose-700' : 'text-emerald-700' }}">Total anggaran dikurangi total digunakan</p>
+                    </div>
+                </div>
+            </div>
+        @endif
+
+        @if($section === 'kendaraan' && $category === 'pajak')
+            @foreach($pajakSections as $pajakSection)
+                @include('assets._pajak-history', [
+                    'taxType' => $pajakSection['key'],
+                    'records' => $pajakSection['records'],
+                    'total' => $pajakSection['total'],
+                    'canManage' => $canManage,
+                    'section' => $section,
+                    'category' => $category,
+                ])
+            @endforeach
+
+            @if($pajakBudget)
+                @php($sisaDanaAkhir = (float) $pajakBudget['remaining'])
+                <div class="border-t border-slate-200 bg-slate-50/80 px-6 py-5">
+                    <h3 class="text-sm font-extrabold uppercase tracking-wide text-slate-700">Perhitungan Akhir Riwayat{{ $selectedVehicleType ? ' · '.$selectedVehicleType : '' }}</h3>
+                    <div class="mt-3 overflow-x-auto">
+                        <table class="w-full max-w-xl text-sm">
+                            <tbody class="divide-y divide-slate-200">
+                                <tr>
+                                    <td class="py-2 pr-4 text-slate-600">Total Anggaran{{ $selectedVehicleType ? ' ('.$selectedVehicleType.')' : '' }}</td>
+                                    <td class="py-2 text-right font-bold text-slate-900">Rp{{ number_format((float) $pajakBudget['income'], 0, ',', '.') }}</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2 pr-4 text-slate-600">Total Anggaran yang Digunakan (Pajak Tahunan + 5 Tahunan)</td>
+                                    <td class="py-2 text-right font-bold text-amber-700">Rp{{ number_format((float) $pajakBudget['tax_total'], 0, ',', '.') }}</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2 pr-4 font-semibold text-slate-800">Sisa Anggaran</td>
+                                    <td class="py-2 text-right font-extrabold {{ $sisaDanaAkhir < 0 ? 'text-rose-700' : 'text-emerald-700' }}">
+                                        {{ $sisaDanaAkhir < 0 ? '-Rp'.number_format(abs($sisaDanaAkhir), 0, ',', '.') : 'Rp'.number_format($sisaDanaAkhir, 0, ',', '.') }}
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="mt-2 text-xs text-slate-500">Sisa Anggaran = Total Anggaran − Total Anggaran yang Digunakan.</p>
+                </div>
+            @endif
+        @else
         @if($records->isNotEmpty())
             <div class="asset-table-scroll max-w-full" tabindex="0" role="region" aria-label="Tabel riwayat aset">
                 <p class="px-4 py-2 text-[10px] font-medium text-slate-400 xl:hidden">Geser tabel ke kiri atau kanan jika ada kolom yang belum terlihat.</p>
@@ -522,21 +749,14 @@
                                         <td class="break-words px-2 py-3 font-bold text-slate-800 sm:px-3">{{ $record->vehicle_brand ?: '—' }}</td>
                                         <td class="break-words px-2 py-3 font-bold text-slate-800 sm:px-3">{{ $record->license_plate }}</td>
                                         <td class="break-words px-2 py-3 sm:px-3"><span class="badge badge-sky">{{ $record->vehicle_type }}</span></td>
-                                        <td class="break-words px-2 py-3 text-xs text-slate-600 sm:px-3 @if($category === 'bbm') [overflow-wrap:anywhere] @endif">
-                                        @if($category === 'bbm')
+                                        <td class="break-words px-2 py-3 text-xs text-slate-600 sm:px-3 [overflow-wrap:anywhere]">
                                             <p class="font-bold">{{ number_format((float) $record->liters, 2, ',', '.') }} liter</p>
                                             @php($unitPrice = $record->unit_price ?? ((float) $record->liters > 0 ? round((float) $record->price / (float) $record->liters, 2) : 0))
                                             <p class="mt-1">Harga/liter: Rp{{ number_format((float) $unitPrice, 0, ',', '.') }}</p>
                                             <p class="mt-1 font-bold text-emerald-700">Total: Rp{{ number_format((float) $record->price, 0, ',', '.') }}</p>
-                                        @elseif($category === 'pajak')
-                                            <p class="font-bold">Pajak tahunan: Rp{{ number_format((float) $record->annual_tax, 0, ',', '.') }}</p>
-                                        @else
-                                            <p class="whitespace-pre-line">{{ $record->details }}</p>
-                                            @if($record->price !== null)<p class="mt-1">Biaya: Rp{{ number_format((float) $record->price, 0, ',', '.') }}</p>@endif
-                                        @endif
-                                        @if($record->details && $category !== 'pemeliharaan')
-                                            <p class="mt-1 whitespace-pre-line text-slate-400">{{ $record->details }}</p>
-                                        @endif
+                                            @if($record->details)
+                                                <p class="mt-1 whitespace-pre-line text-slate-400">{{ $record->details }}</p>
+                                            @endif
                                         </td>
                                     @endif
                                 @else
@@ -576,6 +796,7 @@
                 description="Data yang dicatat pada kategori ini akan muncul di sini."
                 class="asset-history-empty"
             />
+        @endif
         @endif
     </section>
     @if($section === 'kendaraan' && $canManage && !$isFuelBatch)

@@ -44,6 +44,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/pencarian', SearchController::class)->name('search');
 
     Route::middleware('role:admin,operator')->group(function () {
+        Route::post('/aset-kendaraan/pajak-anggaran', [AssetController::class, 'storePajakBudget'])->name('assets.pajak-budget.store');
         Route::post('/aset/{section}', [AssetController::class, 'store'])->name('assets.store');
         Route::put('/aset/{section}/{assetRecord}', [AssetController::class, 'update'])->name('assets.update');
         Route::delete('/aset/{section}/{assetRecord}', [AssetController::class, 'destroy'])->name('assets.destroy');

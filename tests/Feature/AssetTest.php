@@ -567,6 +567,166 @@ class AssetTest extends TestCase
             ->assertSee('Ganti oli dan cek rem');
     }
 
+    public function test_operator_can_record_five_year_vehicle_tax_with_note(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+
+        $this->actingAs($operator)
+            ->get('/aset/kendaraan?tab=pajak')
+            ->assertOk()
+            ->assertSee('Pajak 5 Tahunan')
+            ->assertSee('name="five_year_tax_cost"', false)
+            ->assertSee('name="five_year_tax_note"', false);
+
+        $this->actingAs($operator)->post('/aset/kendaraan', [
+            'category' => 'pajak',
+            'vehicle_brand' => 'Toyota',
+            'license_plate' => 'B 9999 TAX',
+            'vehicle_type' => 'R4',
+            'activity_date' => '2026-12-10',
+            'annual_tax' => '500.000',
+            'details' => 'Catatan pajak tahunan.',
+            'five_year_tax_cost' => '2.500.000',
+            'five_year_tax_note' => 'Perpanjangan STNK 5 tahunan.',
+        ])->assertRedirect('/aset/kendaraan?tab=pajak');
+
+        $tax = AssetRecord::query()->where('category', 'pajak')->firstOrFail();
+        $this->assertSame('500000.00', $tax->annual_tax);
+        $this->assertSame('2500000.00', $tax->five_year_tax_cost);
+        $this->assertSame('Catatan pajak tahunan.', $tax->details);
+        $this->assertSame('Perpanjangan STNK 5 tahunan.', $tax->five_year_tax_note);
+
+        $this->get('/aset/kendaraan?tab=pajak')
+            ->assertOk()
+            ->assertSee('B 9999 TAX')
+            ->assertSee('Rp500.000')
+            ->assertSee('Rp2.500.000')
+            ->assertSee('Catatan Pajak 1 Tahun')
+            ->assertSee('Catatan Pajak 5 Tahunan')
+            ->assertSee('Catatan pajak tahunan.')
+            ->assertSee('Perpanjangan STNK 5 tahunan.');
+
+        $this->get('/aset/kendaraan/export?tab=pajak')
+            ->assertOk()
+            ->assertDownload();
+
+        $this->get('/aset/kendaraan/print?tab=pajak')
+            ->assertOk()
+            ->assertSee('Pajak 5 Tahunan (Rp)')
+            ->assertSee('Catatan Pajak 5 Tahunan')
+            ->assertSee('B 9999 TAX');
+    }
+
+    public function test_pajak_history_is_split_into_annual_and_five_year_sections(): void
+    {
+        $operator = User::factory()->create(['role' => 'operator']);
+
+        foreach ([
+            [
+                'license_plate' => 'B 1001 ANN',
+                'vehicle_brand' => 'Toyota',
+                'vehicle_type' => 'R4',
+                'activity_date' => '2026-12-01',
+                'annual_tax' => 100000,
+                'details' => 'Pajak 1 tahun A',
+            ],
+            [
+                'license_plate' => 'B 1002 FIV',
+                'vehicle_brand' => 'Honda',
+                'vehicle_type' => 'R2',
+                'activity_date' => '2026-12-02',
+                'five_year_tax_cost' => 200000,
+                'five_year_tax_note' => 'Pajak 5 tahun B',
+            ],
+            [
+                'license_plate' => 'B 1003 FIV',
+                'vehicle_brand' => 'Suzuki',
+                'vehicle_type' => 'R2',
+                'activity_date' => '2026-12-03',
+                'annual_tax' => 0,
+                'five_year_tax_cost' => 300000,
+                'five_year_tax_note' => 'Pajak 5 tahun C',
+            ],
+            [
+                'license_plate' => 'B 1004 ANN',
+                'vehicle_brand' => 'Daihatsu',
+                'vehicle_type' => 'R4',
+                'activity_date' => '2026-12-04',
+                'annual_tax' => 600000,
+                'five_year_tax_cost' => 0,
+                'details' => 'Pajak 1 tahun D',
+            ],
+        ] as $record) {
+            AssetRecord::create($record + [
+                'section' => 'kendaraan',
+                'category' => 'pajak',
+                'user_id' => $operator->id,
+            ]);
+        }
+
+        $this->actingAs($operator)
+            ->get('/aset/kendaraan?tab=pajak')
+            ->assertOk()
+            ->assertSee('Pajak Tahunan (1 Tahun)')
+            ->assertSee('Pajak 5 Tahunan')
+            ->assertSee('Rp700.000')
+            ->assertSee('Rp500.000')
+            ->assertSee('Pajak 1 tahun A')
+            ->assertSee('Pajak 1 tahun D')
+            ->assertSee('Pajak 5 tahun B')
+            ->assertSee('Pajak 5 tahun C')
+            ->assertSee('class="whitespace-nowrap text-slate-900">Rp700.000', false)
+            ->assertSee('Ringkasan Dana Pajak')
+            ->assertSee('Dana Pemasukan Awal')
+            ->assertSee('Rp100.000.000')
+            ->assertSee('Total Pajak Pengurang')
+            ->assertSee('Rp1.200.000')
+            ->assertSee('Sisa Dana')
+            ->assertSee('Rp98.800.000')
+            ->assertDontSee('Rp0');
+
+        $this->actingAs($operator)
+            ->get('/aset/kendaraan/print?tab=pajak')
+            ->assertOk()
+            ->assertSee('Pajak Tahunan (1 Tahun)')
+            ->assertSee('Pajak 5 Tahunan (Rp)')
+            ->assertSee('class="rp"', false)
+            ->assertSee('TOTAL (2 data)')
+            ->assertSee('Ringkasan Dana Pajak')
+            ->assertSee('Rp100.000.000')
+            ->assertSee('Rp1.200.000')
+            ->assertSee('Rp98.800.000');
+
+        $export = $this->actingAs($operator)
+            ->get('/aset/kendaraan/export?tab=pajak')
+            ->assertOk()
+            ->assertDownload();
+
+        $archive = new ZipArchive;
+        $path = $export->baseResponse->getFile()->getPathname();
+        $this->assertTrue($archive->open($path) === true);
+
+        $workbook = $archive->getFromName('xl/workbook.xml');
+        $annualSheet = $archive->getFromName('xl/worksheets/sheet1.xml');
+        $fiveYearSheet = $archive->getFromName('xl/worksheets/sheet2.xml');
+        $budgetSheet = $archive->getFromName('xl/worksheets/sheet3.xml');
+        $archive->close();
+        $export->streamedContent();
+
+        $this->assertIsString($workbook);
+        $this->assertStringContainsString('name="Pajak Tahunan"', $workbook);
+        $this->assertStringContainsString('name="Pajak 5 Tahunan"', $workbook);
+        $this->assertStringContainsString('name="Ringkasan Dana"', $workbook);
+        $this->assertStringContainsString('Pajak Tahunan (Rp)', $annualSheet);
+        $this->assertStringNotContainsString('Pajak 5 Tahunan (Rp)', $annualSheet);
+        $this->assertStringContainsString('Pajak 5 Tahunan (Rp)', $fiveYearSheet);
+        $this->assertStringNotContainsString('Pajak Tahunan (Rp)', $fiveYearSheet);
+        $this->assertStringContainsString('Dana Pemasukan Awal', $budgetSheet);
+        $this->assertStringContainsString('Sisa Dana', $budgetSheet);
+        $this->assertStringContainsString('>1200000<', $budgetSheet);
+        $this->assertStringContainsString('>98800000<', $budgetSheet);
+    }
+
     public function test_vehicle_type_is_limited_to_supported_options(): void
     {
         $operator = User::factory()->create(['role' => 'operator']);

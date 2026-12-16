@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AssetRecord;
 use App\Models\Vehicle;
+use App\Models\VehicleTaxBudget;
 use App\Support\ActivityLogger;
 use App\Support\ExcelWorkbook;
 use App\Support\MoneyInput;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -42,6 +44,13 @@ class AssetController extends Controller
     ];
 
     private const VEHICLE_TYPES = ['R2', 'R3', 'R4', 'R6'];
+
+    private const PAJAK_BUDGETS = [
+        'R2' => 100000000.0,
+        'R3' => 100000000.0,
+        'R4' => 100000000.0,
+        'R6' => 100000000.0,
+    ];
 
     private const LOCATIONS = [
         'Ruang Sekretariat',
@@ -77,11 +86,13 @@ class AssetController extends Controller
 
         abort_unless(array_key_exists($category, $definition['categories']), 404);
         [$month, $year] = $this->periodFilters($request, $section, $category);
+        $vehicleType = $this->selectedVehicleType($request, $section, $category);
 
         $recordsQuery = AssetRecord::query()
             ->where('section', $section)
             ->where('category', $category);
         $this->applyPeriodFilters($recordsQuery, $month, $year);
+        $this->applyVehicleTypeFilter($recordsQuery, $section, $category, $vehicleType);
         if ($request->filled('record')) {
             $recordsQuery->whereKey($request->integer('record'));
         }
@@ -136,6 +147,15 @@ class AssetController extends Controller
                 ->sortDesc()
                 ->values()
             : collect();
+        $pajakSections = $section === 'kendaraan' && $category === 'pajak'
+            ? $this->pajakHistorySections($request, $section, $month, $year, $vehicleType)
+            : [];
+        $pajakBudget = $section === 'kendaraan' && $category === 'pajak'
+            ? $this->pajakBudgetSummary($section, $category, $month, $year, $vehicleType)
+            : null;
+        $pajakBudgets = $section === 'kendaraan' && $category === 'pajak'
+            ? $this->pajakBudgetAmounts()
+            : [];
 
         return view('assets.index', [
             'section' => $section,
@@ -144,10 +164,14 @@ class AssetController extends Controller
             'category' => $category,
             'categoryLabel' => $definition['categories'][$category],
             'records' => $records,
-            'totals' => $this->assetTotals($section, $category, $month, $year)['items'],
+            'totals' => $this->assetTotals($section, $category, $month, $year, $vehicleType)['items'],
             'selectedMonth' => $month,
             'selectedYear' => $year,
+            'selectedVehicleType' => $vehicleType,
             'fuelYears' => $fuelYears,
+            'pajakSections' => $pajakSections,
+            'pajakBudget' => $pajakBudget,
+            'pajakBudgets' => $pajakBudgets,
             'editing' => $editing,
             'locations' => $section === 'pemeliharaan-pompa-air' ? self::PUMP_LOCATIONS : self::LOCATIONS,
             'vehicleOptions' => $vehicleOptions,
@@ -160,6 +184,13 @@ class AssetController extends Controller
         $report = $this->reportData($request, $section);
 
         ActivityLogger::log('exported', 'Mengekspor data aset '.$report['title'].' ke Excel', null, 'download');
+
+        if (isset($report['sheets'])) {
+            return ExcelWorkbook::downloadSheets(
+                $report['sheets'],
+                'aset-'.now()->format('Ymd-His').'.xlsx'
+            );
+        }
 
         return ExcelWorkbook::download(
             $report['columns'],
@@ -175,12 +206,13 @@ class AssetController extends Controller
         $report = $this->reportData($request, $section);
 
         return view('assets.print', $report + [
-            'backUrl' => route('assets.index', [
+            'backUrl' => route('assets.index', array_filter([
                 'section' => $section,
                 'tab' => $report['category'],
                 'month' => $report['month'],
                 'year' => $report['year'],
-            ]),
+                'vehicle_type' => $report['vehicleType'] ?? null,
+            ], fn ($value) => $value !== null && $value !== '')),
         ]);
     }
 
@@ -193,6 +225,41 @@ class AssetController extends Controller
         return Pdf::loadView('assets.pdf', $report)
             ->setPaper('a4', 'landscape')
             ->download(Str::slug($report['title']).'-'.now()->format('Ymd-His').'.pdf');
+    }
+
+    public function storePajakBudget(Request $request): RedirectResponse
+    {
+        if ($request->has('amount')) {
+            $request->merge(['amount' => MoneyInput::normalize($request->input('amount'))]);
+        }
+
+        $validated = $request->validate([
+            'vehicle_type' => ['required', Rule::in(self::VEHICLE_TYPES)],
+            'amount' => ['required', 'numeric', 'min:0', 'max:9999999999999.99'],
+        ], [
+            'vehicle_type.required' => 'Pilih jenis kendaraan.',
+            'vehicle_type.in' => 'Jenis kendaraan tidak valid.',
+            'amount.required' => 'Nominal anggaran wajib diisi.',
+            'amount.numeric' => 'Nominal anggaran harus berupa angka.',
+            'amount.min' => 'Nominal anggaran tidak boleh negatif.',
+        ]);
+
+        $budget = VehicleTaxBudget::query()->updateOrCreate(
+            ['vehicle_type' => $validated['vehicle_type']],
+            ['amount' => $validated['amount']]
+        );
+
+        ActivityLogger::log(
+            'updated',
+            'Mengatur anggaran pajak kendaraan '.$budget->vehicle_type.' sebesar Rp'.number_format((float) $budget->amount, 0, ',', '.'),
+            $budget
+        );
+
+        return redirect()->route('assets.index', [
+            'section' => 'kendaraan',
+            'tab' => 'pajak',
+            'vehicle_type' => $budget->vehicle_type,
+        ])->with('success', 'Anggaran pajak '.$budget->vehicle_type.' berhasil disimpan.');
     }
 
     public function store(Request $request, string $section): RedirectResponse
@@ -210,7 +277,15 @@ class AssetController extends Controller
 
         ActivityLogger::log('created', 'Menambahkan data aset '.$this->recordLabel($record), $record);
 
-        return $this->redirectToSection($section, $category)
+        $params = ['section' => $section];
+        if ($section === 'kendaraan') {
+            $params['tab'] = $category;
+            if ($category === 'pajak' && $record->vehicle_type) {
+                $params['vehicle_type'] = $record->vehicle_type;
+            }
+        }
+
+        return redirect()->route('assets.index', $params)
             ->with('success', 'Data aset berhasil ditambahkan.');
     }
 
@@ -311,7 +386,15 @@ class AssetController extends Controller
         $assetRecord->update($this->recordValues($section, $category, $validated, $assetRecord));
         ActivityLogger::log('updated', 'Memperbarui data aset '.$this->recordLabel($assetRecord), $assetRecord);
 
-        return $this->redirectToSection($section, $category)
+        $params = ['section' => $section];
+        if ($section === 'kendaraan') {
+            $params['tab'] = $category;
+            if ($category === 'pajak' && $assetRecord->vehicle_type) {
+                $params['vehicle_type'] = $assetRecord->vehicle_type;
+            }
+        }
+
+        return redirect()->route('assets.index', $params)
             ->with('success', 'Data aset berhasil diperbarui.');
     }
 
@@ -345,6 +428,187 @@ class AssetController extends Controller
         return self::SECTIONS[$section];
     }
 
+    private function selectedVehicleType(Request $request, string $section, string $category): ?string
+    {
+        if ($section !== 'kendaraan' || $category !== 'pajak') {
+            return null;
+        }
+
+        $raw = $request->input('vehicle_type');
+        if ($raw === null || $raw === '') {
+            $raw = $request->input('jenis_kendaraan');
+        }
+        if ($raw === null || $raw === '') {
+            $raw = $request->input('type');
+        }
+        if ($raw === null || $raw === '') {
+            $raw = 'R2';
+        }
+
+        $type = strtoupper(trim((string) $raw));
+
+        return in_array($type, self::VEHICLE_TYPES, true) ? $type : 'R2';
+    }
+
+    private function applyVehicleTypeFilter(Builder $query, string $section, string $category, ?string $vehicleType): void
+    {
+        if ($section === 'kendaraan' && $category === 'pajak' && $vehicleType !== null) {
+            $query->where('vehicle_type', $vehicleType);
+        }
+    }
+
+    private function pajakHistorySections(Request $request, string $section, ?int $month, ?int $year, ?string $vehicleType = null): array
+    {
+        $build = function (string $field, string $pageName) use ($request, $section, $month, $year, $vehicleType): array {
+            $query = AssetRecord::query()
+                ->where('section', $section)
+                ->where('category', 'pajak')
+                ->where($field, '>', 0);
+            $this->applyPeriodFilters($query, $month, $year);
+            $this->applyVehicleTypeFilter($query, $section, 'pajak', $vehicleType);
+            if ($request->filled('record')) {
+                $query->whereKey($request->integer('record'));
+            }
+
+            $records = (clone $query)
+                ->orderByDesc('activity_date')
+                ->orderByDesc('id')
+                ->paginate(10, ['*'], $pageName)
+                ->withQueryString();
+
+            return [
+                'records' => $records,
+                'total' => (float) $query->sum($field),
+            ];
+        };
+
+        return [
+            ['key' => 'annual'] + $build('annual_tax', 'annual_page'),
+            ['key' => 'five_year'] + $build('five_year_tax_cost', 'five_year_page'),
+        ];
+    }
+
+    private function pajakReportSections(Collection $records): array
+    {
+        $annualRecords = $records
+            ->filter(fn (AssetRecord $record) => (float) $record->annual_tax > 0)
+            ->values();
+        $fiveYearRecords = $records
+            ->filter(fn (AssetRecord $record) => (float) $record->five_year_tax_cost > 0)
+            ->values();
+
+        $sections = [];
+        foreach ([
+            [
+                'name' => 'Pajak Tahunan',
+                'title' => 'Pajak Tahunan (1 Tahun)',
+                'records' => $annualRecords,
+                'amountField' => 'annual_tax',
+                'noteField' => 'details',
+                'amountColumn' => 'Pajak Tahunan (Rp)',
+                'noteColumn' => 'Catatan Pajak 1 Tahun',
+            ],
+            [
+                'name' => 'Pajak 5 Tahunan',
+                'title' => 'Pajak 5 Tahunan',
+                'records' => $fiveYearRecords,
+                'amountField' => 'five_year_tax_cost',
+                'noteField' => 'five_year_tax_note',
+                'amountColumn' => 'Pajak 5 Tahunan (Rp)',
+                'noteColumn' => 'Catatan Pajak 5 Tahunan',
+            ],
+        ] as $definition) {
+            $columns = ['Tanggal', 'Merk', 'Nomor Plat', 'Jenis', $definition['amountColumn'], $definition['noteColumn']];
+            $rows = $definition['records']->map(fn (AssetRecord $record) => [
+                $record->activity_date?->format('d/m/Y'),
+                $record->vehicle_brand,
+                $record->license_plate,
+                $record->vehicle_type,
+                $record->{$definition['amountField']},
+                $record->{$definition['noteField']},
+            ])->all();
+
+            $totalRow = array_fill(0, count($columns), null);
+            $totalRow[0] = 'TOTAL ('.$definition['records']->count().' data)';
+            $totalRow[4] = $definition['records']->sum(
+                fn (AssetRecord $record) => (float) $record->{$definition['amountField']}
+            );
+
+            $sections[] = [
+                'name' => $definition['name'],
+                'title' => $definition['title'],
+                'columns' => $columns,
+                'rows' => $rows,
+                'numericColumns' => [4],
+                'totalRow' => $totalRow,
+            ];
+        }
+
+        return $sections;
+    }
+
+    private function pajakBudgetSummary(string $section, string $category, ?int $month, ?int $year, ?string $vehicleType = null): array
+    {
+        $summary = $this->assetTotals($section, $category, $month, $year, $vehicleType);
+        $annual = (float) ($summary['values']['annual_tax'] ?? 0);
+        $fiveYear = (float) ($summary['values']['five_year_tax_cost'] ?? 0);
+        $taxTotal = $annual + $fiveYear;
+        $income = $this->pajakBudgetAmount($vehicleType);
+
+        return [
+            'income' => $income,
+            'annual' => $annual,
+            'five_year' => $fiveYear,
+            'tax_total' => $taxTotal,
+            'remaining' => $income - $taxTotal,
+            'vehicle_type' => $vehicleType,
+        ];
+    }
+
+    private function pajakBudgetAmounts(): array
+    {
+        $defaults = self::PAJAK_BUDGETS;
+
+        try {
+            $stored = VehicleTaxBudget::query()
+                ->whereIn('vehicle_type', self::VEHICLE_TYPES)
+                ->pluck('amount', 'vehicle_type');
+        } catch (\Throwable) {
+            $stored = collect();
+        }
+
+        $amounts = [];
+        foreach (self::VEHICLE_TYPES as $type) {
+            $amounts[$type] = $stored->has($type)
+                ? (float) $stored->get($type)
+                : (float) ($defaults[$type] ?? 0);
+        }
+
+        return $amounts;
+    }
+
+    private function pajakBudgetAmount(?string $vehicleType): float
+    {
+        $defaults = self::PAJAK_BUDGETS;
+        $stored = VehicleTaxBudget::query()
+            ->whereIn('vehicle_type', self::VEHICLE_TYPES)
+            ->pluck('amount', 'vehicle_type');
+
+        $amountFor = function (string $type) use ($defaults, $stored): float {
+            if ($stored->has($type)) {
+                return (float) $stored->get($type);
+            }
+
+            return (float) ($defaults[$type] ?? 0);
+        };
+
+        if ($vehicleType !== null) {
+            return $amountFor($vehicleType);
+        }
+
+        return (float) collect(self::VEHICLE_TYPES)->sum(fn (string $type) => $amountFor($type));
+    }
+
     private function reportData(Request $request, string $section): array
     {
         $definition = $this->sectionDefinition($section);
@@ -354,11 +618,13 @@ class AssetController extends Controller
 
         abort_unless(array_key_exists($category, $definition['categories']), 404);
         [$month, $year] = $this->periodFilters($request, $section, $category);
+        $vehicleType = $this->selectedVehicleType($request, $section, $category);
 
         $recordsQuery = AssetRecord::query()
             ->where('section', $section)
             ->where('category', $category);
         $this->applyPeriodFilters($recordsQuery, $month, $year);
+        $this->applyVehicleTypeFilter($recordsQuery, $section, $category, $vehicleType);
         $records = $recordsQuery
             ->orderByDesc('activity_date')
             ->orderByDesc('id')
@@ -393,17 +659,48 @@ class AssetController extends Controller
                 $record->details,
             ])->all();
         } elseif ($section === 'kendaraan' && $category === 'pajak') {
-            $columns = ['Tanggal', 'Merk', 'Nomor Plat', 'Jenis', 'Pajak Tahunan (Rp)', 'Catatan'];
-            $totalFieldsByColumn = [4 => 'annual_tax'];
-            $numericColumns = array_keys($totalFieldsByColumn);
-            $rows = $records->map(fn (AssetRecord $record) => [
-                $record->activity_date?->format('d/m/Y'),
-                $record->vehicle_brand,
-                $record->license_plate,
-                $record->vehicle_type,
-                $record->annual_tax,
-                $record->details,
-            ])->all();
+            $sections = $this->pajakReportSections($records);
+            $pajakBudget = $this->pajakBudgetSummary($section, $category, $month, $year, $vehicleType);
+            $budgetSheet = [
+                'name' => 'Ringkasan Dana',
+                'columns' => ['Keterangan', 'Jumlah (Rp)'],
+                'rows' => array_values(array_filter([
+                    $vehicleType ? ['Jenis Kendaraan', $vehicleType] : null,
+                    ['Total Anggaran', $pajakBudget['income']],
+                    ['Total Pajak Tahunan (Digunakan)', $pajakBudget['annual']],
+                    ['Total Pajak 5 Tahunan (Digunakan)', $pajakBudget['five_year']],
+                    ['Total Anggaran yang Digunakan (Tahunan + 5 Tahunan)', $pajakBudget['tax_total']],
+                    ['Sisa Anggaran', $pajakBudget['remaining']],
+                ])),
+                'numericColumns' => [1],
+                'totalRow' => [],
+            ];
+            $title = 'Riwayat '.$definition['label'].' - '.$definition['categories'][$category];
+            if ($vehicleType !== null) {
+                $title .= ' - '.$vehicleType;
+            }
+            if ($month !== null) {
+                $title .= ' - '.Carbon::createFromDate($year ?? now()->year, $month, 1)->locale('id')->translatedFormat('F');
+            }
+            if ($year !== null) {
+                $title .= ' '.$year;
+            }
+
+            return [
+                'title' => $title,
+                'category' => $category,
+                'month' => $month,
+                'year' => $year,
+                'vehicleType' => $vehicleType,
+                'columns' => $sections[0]['columns'],
+                'rows' => $sections[0]['rows'],
+                'numericColumns' => $sections[0]['numericColumns'],
+                'totalRow' => $sections[0]['totalRow'],
+                'totals' => $this->assetTotals($section, $category, $month, $year, $vehicleType)['items'],
+                'sections' => $sections,
+                'sheets' => [...$sections, $budgetSheet],
+                'pajakBudget' => $pajakBudget,
+            ];
         } else {
             $columns = ['Tanggal', 'Unit / Lokasi', 'Rincian Pemeliharaan', 'Biaya (Rp)'];
             $totalFieldsByColumn = [3 => 'price'];
@@ -416,7 +713,7 @@ class AssetController extends Controller
             ])->all();
         }
 
-        $summary = $this->assetTotals($section, $category, $month, $year);
+        $summary = $this->assetTotals($section, $category, $month, $year, $vehicleType);
         $totalRow = array_fill(0, count($columns), null);
         $totalRow[0] = 'TOTAL ('.$summary['count'].' data)';
         foreach ($totalFieldsByColumn as $column => $field) {
@@ -436,6 +733,7 @@ class AssetController extends Controller
             'category' => $category,
             'month' => $month,
             'year' => $year,
+            'vehicleType' => $vehicleType,
             'columns' => $columns,
             'rows' => $rows,
             'numericColumns' => $numericColumns,
@@ -444,7 +742,7 @@ class AssetController extends Controller
         ];
     }
 
-    private function assetTotals(string $section, string $category, ?int $month = null, ?int $year = null): array
+    private function assetTotals(string $section, string $category, ?int $month = null, ?int $year = null, ?string $vehicleType = null): array
     {
         $fields = match (true) {
             $section === 'kendaraan' && $category === 'pemeliharaan' => [
@@ -457,6 +755,7 @@ class AssetController extends Controller
             ],
             $section === 'kendaraan' && $category === 'pajak' => [
                 'annual_tax' => ['label' => 'Total Pajak Tahunan', 'format' => 'currency'],
+                'five_year_tax_cost' => ['label' => 'Total Pajak 5 Tahunan', 'format' => 'currency'],
             ],
             default => [
                 'price' => ['label' => 'Total Biaya Pemeliharaan', 'format' => 'currency'],
@@ -472,6 +771,7 @@ class AssetController extends Controller
             ->where('section', $section)
             ->where('category', $category);
         $this->applyPeriodFilters($query, $month, $year);
+        $this->applyVehicleTypeFilter($query, $section, $category, $vehicleType);
         $summary = $query->selectRaw(implode(', ', $selects))->first();
 
         $values = [];
@@ -531,8 +831,10 @@ class AssetController extends Controller
                 ];
             } else {
                 $rules += [
-                    'annual_tax' => ['required', 'numeric', 'min:0', 'max:9999999999999.99'],
+                    'annual_tax' => ['nullable', 'numeric', 'min:0', 'max:9999999999999.99'],
+                    'five_year_tax_cost' => ['nullable', 'numeric', 'min:0', 'max:9999999999999.99'],
                     'details' => ['nullable', 'string', 'max:2000'],
+                    'five_year_tax_note' => ['nullable', 'string', 'max:2000'],
                 ];
             }
         } else {
@@ -551,6 +853,13 @@ class AssetController extends Controller
         }
 
         $validated = $request->validate($rules);
+        if ($section === 'kendaraan' && $category === 'pajak'
+            && ($validated['annual_tax'] ?? null) === null
+            && ($validated['five_year_tax_cost'] ?? null) === null) {
+            throw ValidationException::withMessages([
+                'annual_tax' => 'Isi minimal salah satu: pajak tahunan atau pajak 5 tahunan.',
+            ]);
+        }
         if ($section === 'kendaraan' && $category === 'bbm'
             && (float) $validated['liters'] * (float) $validated['unit_price'] > 9999999999999.99) {
             throw ValidationException::withMessages([
@@ -582,6 +891,7 @@ class AssetController extends Controller
             'annual_tax' => $validated['annual_tax'] ?? null,
             'five_year_tax_due_date' => $validated['five_year_tax_due_date'] ?? null,
             'five_year_tax_cost' => $validated['five_year_tax_cost'] ?? null,
+            'five_year_tax_note' => $validated['five_year_tax_note'] ?? null,
             'annual_tax_due_date' => $validated['annual_tax_due_date'] ?? null,
             'annual_tax_cost' => $validated['annual_tax_cost'] ?? null,
         ];

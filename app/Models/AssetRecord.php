@@ -23,6 +23,7 @@ class AssetRecord extends Model
         'annual_tax',
         'five_year_tax_due_date',
         'five_year_tax_cost',
+        'five_year_tax_note',
         'annual_tax_due_date',
         'annual_tax_cost',
     ];
