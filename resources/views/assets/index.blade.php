@@ -88,8 +88,6 @@
                             @error('year')<p class="field-error">{{ $message }}</p>@enderror
                         </div>
                     </div>
-                    <p class="help-text">Pilih bulan dan tahun sekali. Setiap baris di bawah adalah transaksi pada tanggal berbeda di periode tersebut.</p>
-                    <p class="help-text">Pilih jenis kendaraan dahulu agar saran merk dan plat terpisah. Pilih plat untuk mengisi merk otomatis. Baris baru mengikuti kendaraan dari transaksi sebelumnya.</p>
 
                     @foreach(['R2', 'R3', 'R4', 'R6'] as $type)
                         <datalist id="bbm-vehicle-brands-{{ $type }}">
