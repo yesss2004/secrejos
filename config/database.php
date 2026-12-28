@@ -92,7 +92,7 @@ return [
             // Isi DB_URL untuk menimpa pilihan ini.
             'url' => env('DB_URL') ?: env('DATABASE_URL') ?: env('DATABASE_URL_UNPOOLED'),
             'host' => env('PGHOST_UNPOOLED') ?: env('PGHOST') ?: env('DB_HOST', '127.0.0.1'),
-            'port' => env('PGPORT') ?: env('DB_PORT', '5432'),
+            'port' => env('PGPORT') ?: 5432,
             'database' => env('PGDATABASE') ?: env('DB_DATABASE', 'laravel'),
             'username' => env('PGUSER') ?: env('DB_USERNAME', 'root'),
             'password' => env('PGPASSWORD') ?: env('DB_PASSWORD', ''),
