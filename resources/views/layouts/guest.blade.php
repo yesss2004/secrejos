@@ -53,6 +53,16 @@
 
             <div class="flex flex-1 items-center justify-center px-4 pb-8 sm:px-10 sm:pb-10">
                 <div class="w-full max-w-[420px] fade-up">
+                    @if(session('error'))
+                        <div class="mb-5 flex items-start gap-3 rounded-xl border border-rose-200 bg-white p-4 shadow-sm">
+                            <span class="icon-tile tone-rose h-8 w-8 shrink-0 rounded-lg"><x-icon name="alert" class="h-4 w-4" /></span>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-xs font-bold text-slate-800">Perhatian</p>
+                                <p class="mt-0.5 text-xs leading-relaxed text-slate-500">{{ session('error') }}</p>
+                            </div>
+                        </div>
+                    @endif
+
                     @yield('content')
                 </div>
             </div>

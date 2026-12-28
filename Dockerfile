@@ -58,6 +58,7 @@ ENV PORT=80 \
     LOG_CHANNEL=stderr \
     CACHE_STORE=array \
     SESSION_DRIVER=database \
+    SESSION_COOKIE=secrejos_session \
     QUEUE_CONNECTION=sync \
     VIEW_COMPILED_PATH=/tmp \
     XDG_CONFIG_HOME=/tmp/caddy-config \
