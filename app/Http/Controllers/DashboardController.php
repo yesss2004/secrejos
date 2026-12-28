@@ -21,17 +21,22 @@ class DashboardController extends Controller
     {
         $user = auth()->user();
         $userTargets = TargetSchedule::query();
-        $totalTargets = (clone $userTargets)->count();
-        $averageProgress = (int) round((float) (clone $userTargets)->avg('progress'));
-        $upcomingTargets = (clone $userTargets)
-            ->where('status', '!=', 'selesai')
-            ->whereBetween('due_date', [today(), today()->addDays(7)])
-            ->count();
-        $overdueTargets = (clone $userTargets)
-            ->where('status', '!=', 'selesai')
-            ->whereDate('due_date', '<', today())
-            ->count();
-        $completedTargets = (clone $userTargets)->where('status', 'selesai')->count();
+        $targetStats = (clone $userTargets)
+            ->selectRaw(
+                'COUNT(*) AS total, '
+                .'COALESCE(AVG(progress), 0) AS average_progress, '
+                .'SUM(CASE WHEN status <> ? AND due_date BETWEEN ? AND ? THEN 1 ELSE 0 END) AS upcoming, '
+                .'SUM(CASE WHEN status <> ? AND due_date < ? THEN 1 ELSE 0 END) AS overdue, '
+                .'SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS completed',
+                ['selesai', today()->toDateString(), today()->addDays(7)->toDateString(), 'selesai', today()->toDateString(), 'selesai']
+            )
+            ->first();
+
+        $totalTargets = (int) ($targetStats->total ?? 0);
+        $averageProgress = (int) round((float) ($targetStats->average_progress ?? 0));
+        $upcomingTargets = (int) ($targetStats->upcoming ?? 0);
+        $overdueTargets = (int) ($targetStats->overdue ?? 0);
+        $completedTargets = (int) ($targetStats->completed ?? 0);
         $reportCount = Report::count();
         $pendingReportCount = Report::where('status', 'pending')->count();
         $attachmentCount = ReportAttachment::count();
@@ -181,14 +186,19 @@ class DashboardController extends Controller
             $activityRows = $this->sampleActivities();
         }
 
-        $weeklyTrend = collect(range(6, 0))->map(function (int $daysAgo) {
+        $activityCounts = Activity::query()
+            ->where('created_at', '>=', today()->subDays(6)->startOfDay())
+            ->selectRaw('DATE(created_at) AS day, COUNT(*) AS total')
+            ->groupBy('day')
+            ->pluck('total', 'day');
+
+        $weeklyTrend = collect(range(6, 0))->map(function (int $daysAgo) use ($activityCounts) {
             $date = today()->subDays($daysAgo);
-            $value = Activity::query()->whereDate('created_at', $date)->count();
 
             return [
                 'label' => $date->locale('id')->isoFormat('ddd'),
                 'full_label' => $date->locale('id')->translatedFormat('d M'),
-                'value' => $value,
+                'value' => (int) ($activityCounts[$date->toDateString()] ?? 0),
             ];
         });
 
