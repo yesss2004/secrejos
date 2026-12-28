@@ -90,12 +90,12 @@ return [
             // Request web memakai URL pooled (koneksi cepat per request); migrasi memakai
             // URL unpooled lewat docker-entrypoint.sh karena butuh advisory lock sesi.
             // Isi DB_URL untuk menimpa pilihan ini.
-            'url' => env('DB_URL', env('DATABASE_URL', env('DATABASE_URL_UNPOOLED'))),
-            'host' => env('DB_HOST', env('PGHOST_UNPOOLED', env('PGHOST', '127.0.0.1'))),
-            'port' => env('DB_PORT', env('PGPORT', '5432')),
-            'database' => env('DB_DATABASE', env('PGDATABASE', 'laravel')),
-            'username' => env('DB_USERNAME', env('PGUSER', 'root')),
-            'password' => env('DB_PASSWORD', env('PGPASSWORD', '')),
+            'url' => env('DB_URL') ?: env('DATABASE_URL') ?: env('DATABASE_URL_UNPOOLED'),
+            'host' => env('PGHOST_UNPOOLED') ?: env('PGHOST') ?: env('DB_HOST', '127.0.0.1'),
+            'port' => env('PGPORT') ?: env('DB_PORT', '5432'),
+            'database' => env('PGDATABASE') ?: env('DB_DATABASE', 'laravel'),
+            'username' => env('PGUSER') ?: env('DB_USERNAME', 'root'),
+            'password' => env('PGPASSWORD') ?: env('DB_PASSWORD', ''),
             'charset' => env('DB_CHARSET', 'utf8'),
             'prefix' => '',
             'prefix_indexes' => true,
